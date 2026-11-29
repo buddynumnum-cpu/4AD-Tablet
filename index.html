@@ -895,6 +895,18 @@ tr:first-child td{border-top:0}
 
 .ival{gap:8px;align-items:center}
 .ival input{width:96px;flex:none;text-align:center;font:800 20px var(--f-num)}
+/* combat round tracker */
+.round{border:2px solid var(--rule);padding:8px 10px;margin:10px 0}
+.rhd{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rhd b{font:900 italic 22px var(--f-disp);text-transform:uppercase}
+.rrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.rrow .lbl{flex:1 1 100%}
+.rchip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:2px solid var(--hc);background:none;color:var(--ink);font:800 15px var(--f-disp);text-transform:uppercase}
+.rchip .ic{width:16px;height:16px}
+.rchip.on{background:var(--hc);color:#0B0B0C}
+.rdef{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;border-left:5px solid var(--hc);background:var(--paper2);font:700 15px var(--f-num)}
+.rdef b{font:800 14px var(--f-disp);text-transform:uppercase;color:var(--hct)}
+.buyer[disabled]{opacity:.35}
 
 </style>
 </head>
@@ -915,7 +927,7 @@ tr:first-child td{border-top:0}
  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 4L3.5 8.5L8 13"/><path d="M3.5 8.5h11a5.5 5.5 0 0 1 0 11H9"/></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></symbol>
  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4.5 12h15"/></symbol>
- <symbol id="i-x" viewBox="0 0 24 24"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></symbol>
  <symbol id="i-theme" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M20 4L4 20h16z" class="fill"/></symbol>
  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
  <symbol id="i-tables" viewBox="0 0 24 24"><path d="M3.5 4.5h17v15h-17zM3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/></symbol>
@@ -2288,7 +2300,7 @@ function setLevel(h, l){
  h.uses.forEach(u=>{ if(u.f && /L/.test(u.f)){ const m = n(u.f,l); u.left = clamp(u.left + (m-u.max), 0, m); u.max = m; } });
  fitSlots(h);
 }
-function resetCombat(){ const out = []; S.enc.chant = '';
+function resetCombat(){ const out = []; S.enc.chant = ''; S.enc.round = null;
  S.heroes.forEach(h=>{ if(h.fx){ const bp = h.fx.bf || h.fx.bpen; h.fx = bp ? {bpen:true} : {}; if(bp) out.push(`${who(h)}: −1 Attack for 6 rooms after Berserk Fighting (switch it off when it ends)`); } });
  S.heroes.forEach(h=>{ if(h.berserk){ h.berserk = false; h.life = Math.max(0, h.life-1); out.push(`${who(h)} loses 1 Life from the berserker’s mushroom`); }
   (h.traits||[]).forEach(nm=>{ const x = traitInfo(h.cls, nm); if(x && x[1]==='combat' && h.tUsed) delete h.tUsed[nm]; }); });
@@ -2424,6 +2436,31 @@ function hrow(h){
   <button class="hn" data-hgo="${h.id}" aria-label="Open ${esc(who(h))}'s sheet">${pimg(h,'pthumb')}<span class="hnt"><b class="${dead?'struck':''}" data-nm="${h.id}">${esc(who(h))}</b><small>${h.name?esc(h.cls)+' ':''}L${h.lvl} · A ${sgn(s.atk)} · D ${sgn(s.def)}</small></span></button>
   <div class="cells">${lifeCells(h)}</div><span class="lifen">${h.life}/${h.max}</span></div>`;
 }
+/* ---------- combat rounds: one action per hero, and the right number of Defense rolls ---------- */
+const NOATK = ['Peaceful','Ignore','Flee','Bribe paid','Quest','Offer food and rest'];
+function rnd(){ S.enc.round = S.enc.round || {n:1, acted:{}, def:{}, corr:false}; return S.enc.round; }
+function foeAtk(){ const R = rnd(), list = [], odd = [];
+ S.enc.g.filter(g=>(g.mon||g.custom) && g.hit<g.n && !g.fled && !NOATK.includes(g.react)).forEach(g=>{
+  if(isMajor(g)){ const a = String(monX(g).a || '1'); let k = /^\d+$/.test(a) ? +a : 1; if(!/^\d+$/.test(a)) odd.push(`${g.name||TNAME[g.t]}: ${a}`); if(g.boss) k++; if(k>0) list.push({k}); }
+  else for(let i=0;i<g.n-g.hit;i++) list.push({k:1}); });
+ const use = R.corr ? list.sort((a,b)=>b.k-a.k).slice(0,2) : list;
+ return {T: use.reduce((t,x)=>t+x.k,0), foes: use.length, odd}; }
+function defCap(h){ const R = rnd(), {T} = foeAtk(), H = S.heroes.filter(x=>x.life>0).length || 1;
+ if(R.corr) return T; return T<=H ? 1 : Math.ceil(T/H); }
+const defDone = () => Object.values(rnd().def).reduce((a,b)=>a+b,0);
+function roundHTML(){
+ const live = S.enc.g.some(g=>(g.mon||g.custom) && g.hit<g.n && !g.fled); if(!live) return '';
+ const R = rnd(), alive = S.heroes.filter(x=>x.life>0), {T, odd} = foeAtk(), done = defDone(), H = alive.length || 1;
+ const acts = alive.map(x=>`<button class="rchip hcx${R.acted[x.id]?' on':''}" data-ract="${x.id}"${hc(x)} aria-pressed="${!!R.acted[x.id]}" title="Tap to mark another action (spell, healing, switching weapons)">${R.acted[x.id]?ico('check'):''}<b>${esc(who(x))}</b></button>`).join('');
+ const defs = alive.map(x=>`<span class="rdef hcx"${hc(x)}><b>${esc(who(x))}</b> ${R.def[x.id]||0}/${defCap(x)}</span>`).join('');
+ const split = R.corr ? 'In a corridor, at most 2 foes attack, and only heroes in positions 1 and 2.' : T<H ? `Fewer attacks than heroes: each attack goes to a different hero, you choose who.` : T===H ? 'One attack on each hero.' : `Each hero defends ${Math.floor(T/H)}; ${T%H ? `${T%H} extra attack${T%H>1?'s go':' goes'} to heroes of your choice (foes that hate a class pick it).` : 'no extras.'}`;
+ return `<div class="round">
+  <div class="rhd"><b>Round ${R.n}</b><label class="chk"><input type="checkbox" data-rcorr${R.corr?' checked':''}> In a corridor</label><span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
+  <div class="rrow"><span class="lbl">Heroes act (${Object.keys(R.acted).filter(k=>alive.some(x=>x.id===k)).length}/${alive.length})</span>${acts}</div>
+  <div class="rrow"><span class="lbl">Foes' attacks: Defense rolls ${done}/${T}</span>${defs}</div>
+  <div class="say">${split}${odd.length?` Check the foe's entry for: ${esc(odd.join(', '))}.`:''} ${ref(97,'p.97')}</div>
+ </div>`;
+}
 function fightHTML(){
  const G = S.enc.g, envs = [['d','Dungeon'],['c','Caverns'],['f','Fungal Grottoes'],['x','Fiendish Foes']], ev = envNow();
  const lead = G.find(g=>g.n-g.hit>0 && !g.fled) || G[G.length-1];
@@ -2431,6 +2468,7 @@ function fightHTML(){
   <div class="foes" id="foes">
    <div class="encline"><h2>Encounter</h2><select data-encenv aria-label="Environment">${envs.map(([k,l])=>`<option value="${k}"${k===ev?' selected':''}>${l}</option>`).join('')}</select></div>
    ${ctxHTML()}
+   ${roundHTML()}
    ${G.length ? G.map(gHTML).join('') : `<p class="hint">Rolled foes on Tile Content? Add them below, then mark kills and damage as you roll by hand. Next Major Foe: Final Boss check d6 + ${S.p.major}.</p>`}
   </div>
   ${xpGive()}
@@ -2726,15 +2764,16 @@ function renderPad(){
  const pad = $('pad'), g = S.enc.g[padFor];
  if(!g || sub!=='fight'){ pad.hidden = true; padFor = -1; return; }
  const L0 = effL(g), major = isMajor(g), fname = esc(g.name||TNAME[g.t]), atk = padMode==='atk', left = g.n - g.hit;
- const alive = S.heroes.filter(x=>x.life>0);
- let h = byId(padHero); if(!h || h.life<=0){ h = alive[0]; padHero = h ? h.id : ''; }
+ const alive = S.heroes.filter(x=>x.life>0), R = rnd(), {T} = foeAtk(), dd = defDone();
+ const can = x => atk ? !R.acted[x.id] : (dd < T && (R.def[x.id]||0) < defCap(x));
+ let h = byId(padHero); if(!h || h.life<=0 || !can(h)){ h = alive.find(can) || h || alive[0]; padHero = h ? h.id : ''; }
  pad.hidden = false;
  const head = `<div class="row"><h3>${atk?'Attack':'Defend against'} ${fname} <span class="mono">L${L0}</span></h3><button class="ibtn" data-padx aria-label="Close">${ico('x')}</button></div>`;
  if(!h){ pad.innerHTML = head + `<div class="say">No one is standing.</div>`; return; }
  const s = stats(h), die = tierDie(h), mw = atk && (()=>{ const m = worn(h,'main'); return m && gbase(m)==='Masterwork weapon'; })(), [dmax, dex0] = DIEX[tierH(h)-1], dex = dex0 - (mw?1:0), bon = atk ? s.atk : s.def, list = atk ? s.A : s.D;
  const target = atk ? L0 : L0+1, need = target - bon;
  const needTxt = need<=2 ? `2+ on the ${die} (only a 1 fails)` : need<=dmax ? `${need}+ on the ${die}` : `more than a ${die} can show: you need an explosion (${dex}+) and then the rest`;
- const who = `<div class="pwho" role="group" aria-label="Who rolls">${alive.map(x=>`<button class="buyer hcx" data-ph="${x.id}" aria-pressed="${x.id===h.id}"${hc(x)}><b>${esc(who_(x))}</b><span>${die===tierDie(x)?'':tierDie(x)+' '}${sgn(atk?stats(x).atk:stats(x).def)}</span></button>`).join('')}</div>`;
+ const who = `<div class="pwho" role="group" aria-label="Who rolls">${alive.map(x=>`<button class="buyer hcx" data-ph="${x.id}" aria-pressed="${x.id===h.id}"${hc(x)}${can(x)?'':' disabled'}><b>${esc(who_(x))}</b><span>${die===tierDie(x)?'':tierDie(x)+' '}${sgn(atk?stats(x).atk:stats(x).def)}</span></button>`).join('')}</div>`;
  const lines = list.length ? list.map(([l,v,cx])=>`<div class="bdl${cx?' bx':''}"><span>${esc(l)}</span><b>${sgn(v)}</b></div>`).join('') : `<div class="bdl"><span>No bonuses</span><b>+0</b></div>`;
  const bd = `<div class="pbd"><div class="bdl"><span>Roll</span><b>${die}</b></div>${lines}<div class="bdl ptot"><span>${esc(who_(h))} rolls</span><b>${die} ${sgn(bon)}</b></div>
   <div class="say">${atk ? `To hit, the total must reach <b>${L0}</b> (the foe's L). Every full ${L0} is ${major?'1 damage':'1 kill'}.` : `To block, the total must beat <b>${L0}</b>: ${L0+1} or more.`} So you need <b>${needTxt}</b>. A ${dex}${dex<dmax?'+':''} explodes${mw?' (Masterwork weapon)':''}: roll again and add. ${ref(atk?91:93, atk?'p.91':'p.93')}</div></div>`;
@@ -2758,12 +2797,14 @@ function renderPad(){
  const typed = atk ? (padTyped ? `<div class="say">Tap the total (d6 + bonus, explosions added). It is divided by L${L0}.</div><div class="numpad">${Array.from({length:24},(_,k)=>`<button data-tot="${k+1}">${k+1}</button>`).join('')}</div>
   <form class="row" id="totform"><input id="totin" inputmode="numeric" placeholder="25+" aria-label="Larger total" style="width:90px"><button class="btn sm" type="submit">Apply</button></form>`
   : `<button class="btn sm" data-ptype>Already added it up? Tap a total</button>`) : '';
+ const blocked = !alive.some(can);
+ if(blocked){ pad.innerHTML = head + `<div class="alert">${atk ? 'Every hero has already acted this round.' : `All ${T} of the foes' attacks have been defended this round.`} Tap <b>Next round</b> when you're ready.${atk ? ' To fix a mistake, tap a hero’s name in the round box to change who has acted.' : ' To fix a mistake, use Undo.'}</div><div class="row" style="margin-top:8px"><button class="btn solid" data-prnext>Next round</button></div>`; return; }
  pad.innerHTML = head + who + `<div class="pgrid">${bd}<div class="proll">${roll}${typed}</div></div>`;
 }
 function who_(x){ return who(x); }
 function applyTotal(tot){
  const g = S.enc.g[padFor]; if(!g) return;
- const L0 = effL(g), d = tot>0 ? Math.floor(tot/L0) : 0; g.hit = Math.min(g.n, g.hit + d);
+ const L0 = effL(g), d = tot>0 ? Math.floor(tot/L0) : 0; g.hit = Math.min(g.n, g.hit + d); { const hh = byId(padHero); if(hh) rnd().acted[hh.id] = true; }
  const j = padFor; padFor = -1; render();
  if(d) commit(`${tot} ÷ L${L0} → ${d} ${isMajor(g)?'damage':(d===1?'kill':'kills')} on ${g.name||TNAME[g.t]}`);
  else note(tot ? `${tot} ÷ L${L0} → no ${isMajor(g)?'damage':'kills'}` : `Missed ${g.name||TNAME[g.t]}`);
@@ -2774,14 +2815,15 @@ $('pad').addEventListener('click', e=>{ const b = e.target.closest('button'); if
  if(d.tot!==undefined){ applyTotal(+d.tot); return; }
  if(d.ph){ padHero = d.ph; padDice = []; renderPad(); return; }
  if(d.face){ padDice.push(+d.face); vib(); renderPad(); return; }
+ if('prnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; padDice = []; render(); renderPad(); commit(`Round ${R.n}`); return; }
  if('preset' in d){ padDice = []; renderPad(); return; }
  if('ptype' in d){ padTyped = true; renderPad(); return; }
  const g = S.enc.g[padFor], h = byId(padHero); if(!g) return;
  const fname = g.name||TNAME[g.t], eqs = padDice.join('+');
- if(d.papply!==undefined){ const k = +d.papply; g.hit = Math.min(g.n, g.hit + k); padFor = -1; render();
-   if(k) commit(`${h?who(h):'Hero'} rolled ${eqs}: ${k} ${isMajor(g)?'damage':(k===1?'kill':'kills')} on ${fname}`); else note(`${h?who(h):'Hero'} missed ${fname}`); return; }
- if('pblock' in d){ padFor = -1; render(); note(`${h?who(h):'Hero'} blocked ${fname}`); return; }
- if(d.plose && h){ const n = +d.plose; h.life = clamp(h.life - n, 0, h.max); padFor = -1; render(); commit(`${who(h)} hit by ${fname}: −${n} Life (${h.life}/${h.max})`); return; }
+ if(d.papply!==undefined){ const k = +d.papply; g.hit = Math.min(g.n, g.hit + k); if(h) rnd().acted[h.id] = true; padFor = -1; render();
+   if(k) commit(`${h?who(h):'Hero'} rolled ${eqs}: ${k} ${isMajor(g)?'damage':(k===1?'kill':'kills')} on ${fname}`); else commit(`${h?who(h):'Hero'} missed ${fname}`); return; }
+ if('pblock' in d){ if(h){ const R = rnd(); R.def[h.id] = (R.def[h.id]||0) + 1; } padFor = -1; render(); commit(`${h?who(h):'Hero'} blocked ${fname}`); return; }
+ if(d.plose && h){ const n = +d.plose; h.life = clamp(h.life - n, 0, h.max); if(padMode==='def'){ const R = rnd(); R.def[h.id] = (R.def[h.id]||0) + 1; } padFor = -1; render(); commit(`${who(h)} hit by ${fname}: −${n} Life (${h.life}/${h.max})`); return; }
 });
 $('pad').addEventListener('submit', e=>{ e.preventDefault(); const v = parseInt($('totin').value, 10); if(v>0) applyTotal(v); });
 
@@ -2809,6 +2851,8 @@ function handle(b, d, h){
  if(d.gl){ g.L = clamp(g.L + +d.gl, 1, 20); return `${g.name||TNAME[g.t]} L${g.L}`; }
  if(d.gn){ g.counted = true; g.n = clamp(g.n + +d.gn, 1, 99); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
  if(d.mor){ g.morale = d.mor; g.fled = d.mor==='fled'; return g.fled ? `${g.name||'They'} fled` : `${g.name||'They'} stay and fight`; }
+ if('rnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; return `Round ${R.n}`; }
+ if(d.ract){ const R = rnd(); R.acted[d.ract] = !R.acted[d.ract]; if(!R.acted[d.ract]) delete R.acted[d.ract]; return `${who(byId(d.ract))}: ${R.acted[d.ract]?'acted':'not acted yet'}`; }
  if('hitpad' in d){ openPad(j,'atk'); return undefined; }
  if('defpad' in d){ openPad(j,'def'); return undefined; }
  if('gmore' in d){ openGrp.has(j) ? openGrp.delete(j) : openGrp.add(j); return null; }
@@ -2945,6 +2989,7 @@ party.addEventListener('change', e=>{
  if(d.housesel){ handle(t, {house:d.housesel, v:t.value}, null); return; }
  if('hcol' in d && h){ h.color = t.value; render(); commit(`${who(h)}: ${t.value}`); return; }
  if(d.ival!==undefined && h){ const gg = h.gear[+d.ival]; if(!gg) return; const v = parseInt(t.value,10); gg.v = v>0 ? v : 0; render(); commit(`${gg.n}: worth ${gg.v}gp`); return; }
+ if('rcorr' in d){ rnd().corr = t.checked; render(); commit(t.checked ? 'Fighting in a corridor' : 'Fighting in a room'); return; }
  if('clsel' in d && h){ const label = handle(t, {cls:t.value, hid:d.hid}, h); if(label){ render(); commit(label); } return; }
  if('gnset' in d){ const g = S.enc.g[+d.g], v = parseInt(t.value,10); if(!g) return; if(v>0){ g.n = clamp(v,1,99); g.hit = Math.min(g.hit, g.n); g.counted = true; } render(); if(v>0) commit(`${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`); return; }
  if('encenv' in d){ K.setEnv(t.value); return; }
