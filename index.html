@@ -1905,7 +1905,7 @@ const CAT = [
  ['Silvering (light/hand)','Service',86,'+1 vs were','Silvered weapon: +1 Attack vs were-creatures.'],
  ['Silvering (other)','Service',86,'+1 vs were','Silvered weapon: +1 Attack vs were-creatures.'],
  ['Gilding','Service',87,'+2 vs elementals','Gilded weapon: +2 Attack vs elementals.'],
- ['Jewel','Treasure',157,'Valuable','Dungeon treasure. Roll 2d6 and multiply by 5 for its value, then type it in. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×5 for its value and type it in',val:1}], ['Gem','Treasure',157,'Valuable','Treasure. Roll its value and type it in. Fungal Grottoes: 2d6×5 or 2d6×10gp. Caverns: 3d6×5 or 3d6×10gp. Fiendish Foes: 2d6×10gp. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'its value (see the Treasure table) and type it in',val:1}], ['Jewelry','Treasure',185,'Valuable','Fiendish Foes treasure. Roll 2d6 and multiply by 20 for its value, then type it in. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×20 for its value and type it in',val:1}], // Dungeon Magic Treasure p.158
+ ['Treasure chest','Treasure',157,'Gold inside','Dungeon treasure (roll 5). Roll 3d6 and multiply by 10 for the gold inside, type it in, then tap Open to add the gold to this hero.','use',0,{dice:'3d6 ×10 for the gold inside and type it in',val:1,gold:1}], ['Jewel','Treasure',157,'Valuable','Dungeon treasure. Roll 2d6 and multiply by 5 for its value, then type it in. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×5 for its value and type it in',val:1}], ['Gem','Treasure',157,'Valuable','Treasure. Roll its value and type it in. Fungal Grottoes: 2d6×5 or 2d6×10gp. Caverns: 3d6×5 or 3d6×10gp. Fiendish Foes: 2d6×10gp. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'its value (see the Treasure table) and type it in',val:1}], ['Jewelry','Treasure',185,'Valuable','Fiendish Foes treasure. Roll 2d6 and multiply by 20 for its value, then type it in. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×20 for its value and type it in',val:1}], // Dungeon Magic Treasure p.158
  ['Wand of Sleep','Magic treasure',158,'Casts Sleep','Spend 1 charge to cast Sleep, adding +L. Wizards, illusionists and elves only. Sells for 30gp per charge.','chg',3],
  ['Ring of Teleportation','Magic treasure',158,'Auto Defense','One use: automatically pass a Defense roll and teleport out. Rejoin after the fight. Sells 50gp unused.','use'],
  ["Fools' Gold",'Magic treasure',158,'Auto bribe','One use: satisfies the next bribe, however much is asked. Sells 20gp unused.','use'],
@@ -2454,13 +2454,13 @@ function searchHTML(id){ const st = srch[id] || {}, q = st.q || '', res = findIt
  const own = q.trim() && !CAT.some(r=>r[0].toLowerCase()===q.trim().toLowerCase()) ? `<button class="ires own" data-hid="${id}" data-iown>+ Add “${esc(q.trim())}” as your own item</button>` : '';
  return (q.trim() ? '' : chips) + (rows||own ? `<div class="ireslist">${rows}${own}</div>` : '');
 }
-function sellOf(h, g){ const it = itemInfo(g); if(it && it[4].val) return g.v ? Math.floor(g.v * (h.cls==='Dwarf' ? 1.2 : 1)) : 0; return PRICE[g.n] ? Math.floor(PRICE[g.n]/2) : 0; }
+function sellOf(h, g){ const it = itemInfo(g); if(it && it[4].val) return g.v ? Math.floor(g.v * (h.cls==='Dwarf' && !it[4].gold ? 1.2 : 1)) : 0; return PRICE[g.n] ? Math.floor(PRICE[g.n]/2) : 0; }
 function itemRow(h, g, k){
  const id = h.id, it = itemInfo(g), kind = it ? it[1] : (g.cm ? 'chg' : (g.use ? 'use' : '')), key = id+':'+k, open = openItem===key;
  let pips = '';
  if(g.cm){ for(let j=1;j<=g.cm;j++) pips += `<button class="cell blue${j<=g.ch?' on':''}" data-hid="${id}" data-pip="${k}" data-k="${j}" aria-label="Set ${esc(g.n)} to ${j}">${CELL}</button>`; }
  const qty = `<span class="ist">${g.q>1||kind==='use'?`×${g.q}`:''}</span>`;
- const act = kind==='use' ? `<button class="btn sm" data-hid="${id}" data-iuse="${k}">Use</button>`
+ const act = kind==='use' ? `<button class="btn sm" data-hid="${id}" data-iuse="${k}">${it && it[4].gold ? 'Open' : 'Use'}</button>`
   : kind==='chg' ? `<button class="btn sm" data-hid="${id}" data-ich="${k}" ${g.ch<=0&&g.q<=1?'disabled':''}>−1 charge</button>` : '';
  const sl = slotOf(g), on = sl && isOn(h, g);
  const eqBtn = !sl ? '' : sl==='ring' ? `<span class="ist">Always on</span>` : `<button class="btn sm${on?' solid':''}" data-hid="${id}" data-iequip="${k}" aria-pressed="${!!on}">${on ? (sl==='armor'?'Worn':sl==='shield'?'Shield up':'In hand') : (sl==='armor'?'Wear':sl==='shield'?'Use shield':'Wield')}</button>`;
@@ -2473,7 +2473,7 @@ function itemRow(h, g, k){
  return `<div class="irow${kind==='chg'&&g.ch<=0?' empty':''}">
   <div class="ihead"><button class="iname" data-hid="${id}" data-iopen="${k}" aria-expanded="${open}">${esc(g.n)}</button>${it && it[4].val && g.v ? `<em class="ist">${g.v}gp</em>` : it && it[6] ? `<em class="ist">${esc(it[6])}</em>` : ''}${qty}${act}${eqBtn}</div>
   ${magicUI}${scrollUI}${g.cm ? `<div class="pips" aria-label="${g.ch} of ${g.cm} left">${pips}<span class="ist">${g.ch}/${g.cm}</span></div>` : ''}
-  ${it && it[4].val ? `<div class="row ival"><span class="lbl">Worth</span><input data-hid="${id}" data-ival="${k}" inputmode="numeric" value="${g.v||''}" placeholder="?" aria-label="${esc(g.n)} value in gold"><span class="lbl">gp${g.q>1?' each':''}${h.cls==='Dwarf'&&g.v?` · sells for ${Math.floor(g.v*1.2)}gp (Jewelry Merchant)`:''}</span></div>` : ''}
+  ${it && it[4].val ? `<div class="row ival"><span class="lbl">Worth</span><input data-hid="${id}" data-ival="${k}" inputmode="numeric" value="${g.v||''}" placeholder="?" aria-label="${esc(g.n)} value in gold"><span class="lbl">gp${g.q>1?' each':''}${h.cls==='Dwarf'&&g.v&&!it[4].gold?` · sells for ${Math.floor(g.v*1.2)}gp (Jewelry Merchant)`:''}</span></div>` : ''}
   ${note ? `<div class="inote">${esc(note)}</div>` : (open || it ? '' : `<div class="inote">Tap the name to note what it does</div>`)}
   ${open ? `<div class="iedit">
     <input data-hid="${id}" data-iname="${k}" value="${esc(g.n)}" aria-label="Item name"><input data-hid="${id}" data-inote="${k}" value="${esc(g.note||'')}" placeholder="${it ? 'Your notes (e.g. which spell, weapon type)' : 'What does it do?'}" aria-label="Item notes">
@@ -2881,6 +2881,7 @@ function handle(b, d, h){
  if('phx' in d){ if(h.phoenix>1){ h.phoenix--; return `Phoenix Mushroom: ${h.phoenix} tile${h.phoenix>1?'s':''} left`; } h.phoenix = 0; h.life = Math.max(0, h.life-1); return `${nm}: the Phoenix Mushroom wears off · −1 Life`; }
  if(d.iopen!==undefined){ const key = h.id+':'+d.iopen; openItem = openItem===key ? '' : key; return null; }
  if(d.iuse!==undefined){ const k = +d.iuse, gg = h.gear[k], it = itemInfo(gg), x = it && it[4] || {};
+  if(x.gold){ if(!gg.v){ note('Roll 3d6 ×10 and type the gold into Worth first'); return undefined; } const v = gg.v; h.gold = goldOf(h) + v; h.goldSet = true; h.gear.splice(k,1); openItem = ''; return `${nm} opens the chest: +${v}gp`; }
   if(x.name){ if(h.cls==='Barbarian'){ note('Barbarians can’t read scrolls'); return undefined; } if(!gg.spell){ note('Pick the spell first (roll d6)'); return undefined; } }
   let msg = x.name ? `${nm} reads the scroll: ${gg.spell}` : `${nm} uses ${gg.n}`;
   if(x.heal){ if(h.life<=0){ note(`${nm} is down. Healing won’t help.`); return undefined; } const before = h.life; h.life = Math.min(h.max, h.life + x.heal); msg += ` · +${h.life-before} Life`; }
