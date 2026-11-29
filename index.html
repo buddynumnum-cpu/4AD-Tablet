@@ -1905,7 +1905,7 @@ const CAT = [
  ['Silvering (light/hand)','Service',86,'+1 vs were','Silvered weapon: +1 Attack vs were-creatures.'],
  ['Silvering (other)','Service',86,'+1 vs were','Silvered weapon: +1 Attack vs were-creatures.'],
  ['Gilding','Service',87,'+2 vs elementals','Gilded weapon: +2 Attack vs elementals.'],
- ['Treasure chest','Treasure',157,'Gold inside','Dungeon treasure (roll 5). Roll 3d6 and multiply by 10 for the gold inside, type it in, then tap Open to add the gold to this hero.','use',0,{dice:'3d6 ×10 for the gold inside and type it in',val:1,gold:1}], ['Jewel','Treasure',157,'Valuable','Dungeon treasure. Roll 2d6 and multiply by 5 for its value, then type it in. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×5 for its value and type it in',val:1}], ['Gem','Treasure',157,'Valuable','Treasure. Roll its value and type it in. Fungal Grottoes: 2d6×5 or 2d6×10gp. Caverns: 3d6×5 or 3d6×10gp. Fiendish Foes: 2d6×10gp. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'its value (see the Treasure table) and type it in',val:1}], ['Jewelry','Treasure',185,'Valuable','Fiendish Foes treasure. Roll 2d6 and multiply by 20 for its value, then type it in. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×20 for its value and type it in',val:1}], // Dungeon Magic Treasure p.158
+ ['Masterwork weapon','Treasure',99,'Explodes on 5+','Found as loot. Not magic, but so well made that its Attack rolls explode one number lower (5 or 6 on a d6). Pick its weapon type below. Worth d6+4 × the normal weapon price: type that in.','',0,{dice:'d6+4 × the weapon’s normal price for its value',val:1}], ['Prism (random spell)','Scroll',73,'Illusionist spell','An illusionist spell etched on a crystal, found instead of a scroll. Read it like a scroll (1 turn): casters add +L, others +1, not barbarians. Roll d12 for the spell and note it.','use',0,{dice:'d12 on the illusionist spells (p.73) and note it'}], ['Bark (random spell)','Scroll',70,'Druid spell','A druid spell written on bark, found instead of a scroll. Read it like a scroll (1 turn): casters add +L, others +1, not barbarians. Roll d12 for the spell and note it.','use',0,{dice:'d12 on the druid spells (p.70) and note it'}], ['Disinfectant paste','Remedy',129,'+1 Life','Milethia’s Cave. Restores 1 Life lost to a failed infection, poison or disease Save. Not in combat. Also stops the rats’ infection. Sells 7gp.','use',0,{heal:1}], ['Lucky horseshoe','Magic',129,'1 reroll','Milethia’s Cave. Reroll one die once, then its magic is gone. Barbarians can’t use it. Sells 10gp unused.','use'], ['Treasure chest','Treasure',157,'Gold inside','Dungeon treasure (roll 5). Roll 3d6 and multiply by 10 for the gold inside, type it in, then tap Open to add the gold to this hero.','use',0,{dice:'3d6 ×10 for the gold inside and type it in',val:1,gold:1}], ['Jewel','Treasure',157,'Valuable','Dungeon treasure. Roll 2d6 and multiply by 5 for its value, then type it in. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×5 for its value and type it in',val:1}], ['Gem','Treasure',157,'Valuable','Treasure. Roll its value and type it in. Fungal Grottoes: 2d6×5 or 2d6×10gp (small gemstone 2d6+2gp). Caverns: 3d6×5 or 3d6×10gp (small gemstone 3d6+3gp; a dead adventurer’s pouch holds d6 gems of 10gp). Fiendish Foes: 2d6×10gp. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'its value (see the Treasure table) and type it in',val:1}], ['Jewelry','Treasure',185,'Valuable','Fiendish Foes treasure. Roll 2d6 and multiply by 20 for its value, then type it in. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×20 for its value and type it in',val:1}], // Dungeon Magic Treasure p.158
  ['Wand of Sleep','Magic treasure',158,'Casts Sleep','Spend 1 charge to cast Sleep, adding +L. Wizards, illusionists and elves only. Sells for 30gp per charge.','chg',3],
  ['Ring of Teleportation','Magic treasure',158,'Auto Defense','One use: automatically pass a Defense roll and teleport out. Rejoin after the fight. Sells 50gp unused.','use'],
  ["Fools' Gold",'Magic treasure',158,'Auto bribe','One use: satisfies the next bribe, however much is asked. Sells 20gp unused.','use'],
@@ -2183,17 +2183,18 @@ const CRUSH = new Set(['Mace','Hammer or flail','Club or stick','Torch']);
 const tierDie = h => ['d6','d8','d10','d12','d20'][tierH(h)-1];
 const hasT = (h, nm) => (h.traits||[]).includes(nm);
 const tierH = h => tierOf(h.lvl);
-const MAGIC_W = {'Magic weapon':1, 'Magic weapon +2':2};
+const MAGIC_W = {'Magic weapon':1, 'Magic weapon +2':2, 'Masterwork weapon':0};
+const isMW = b => Object.prototype.hasOwnProperty.call(MAGIC_W, b);
 const MAGIC_A_TYPES = ['Light armor','Heavy armor','Shield','Ring of protection'];
 const gid = g => g.id || (g.id = uid());
 const gbase = g => g.base || g.n;
 function slotOf(g){ const b = gbase(g);
- if(MAGIC_W[b] || (WEAP[b] && b!=='None')) return 'main';
+ if(isMW(b) || (WEAP[b] && b!=='None')) return 'main';
  if(b==='Leafsteel armor' || ARMOR[b]>0) return 'armor';
  if(b==='Shield' || b==='Shield of Warning') return 'shield';
  if(b==='Magic armor'){ const t = g.mt || 'Light armor'; return t==='Shield' ? 'shield' : t==='Ring of protection' ? 'ring' : 'armor'; }
  return ''; }
-const wType = g => MAGIC_W[gbase(g)] ? (g.wt || 'Hand weapon') : gbase(g);
+const wType = g => isMW(gbase(g)) ? (g.wt || 'Hand weapon') : gbase(g);
 const aType = g => gbase(g)==='Leafsteel armor' ? 'Light armor' : gbase(g)==='Magic armor' ? (g.mt || 'Light armor') : gbase(g);
 const ID_OF = {main:'mid', armor:'aid', shield:'sid'};
 // which carried item fills this slot: the one equipped by id, else the first carried plain item of the equipped type
@@ -2201,7 +2202,7 @@ function worn(h, slot){ const eq = h.eq || {}, G = h.gear || [], idk = ID_OF[slo
  if(eq[idk]){ const g = G.find(x=>x.id===eq[idk] && slotOf(x)===slot); if(g) return g; }
  if(slot==='shield') return eq.shield ? G.find(x=>slotOf(x)==='shield' && gbase(x)==='Shield') || G.find(x=>slotOf(x)==='shield') || null : null;
  const want = slot==='main' ? eq.main : eq.armor;
- return G.find(x=>slotOf(x)===slot && !MAGIC_W[gbase(x)] && gbase(x)!=='Magic armor' && gbase(x)!=='Leafsteel armor' && (slot==='main'?wType(x):aType(x))===want) || null; }
+ return G.find(x=>slotOf(x)===slot && !isMW(gbase(x)) && gbase(x)!=='Magic armor' && gbase(x)!=='Leafsteel armor' && (slot==='main'?wType(x):aType(x))===want) || null; }
 function equip(h, g){ const sl = slotOf(g); h.eq = h.eq || eqFor(h.cls);
  if(sl==='main'){ h.eq.main = wType(g); h.eq.mid = gid(g); return `${who(h)} wields the ${g.n}`; }
  if(sl==='armor'){ h.eq.armor = aType(g); h.eq.aid = gid(g); return `${who(h)} wears the ${g.n}`; }
@@ -2465,7 +2466,7 @@ function itemRow(h, g, k){
  const sl = slotOf(g), on = sl && isOn(h, g);
  const eqBtn = !sl ? '' : sl==='ring' ? `<span class="ist">Always on</span>` : `<button class="btn sm${on?' solid':''}" data-hid="${id}" data-iequip="${k}" aria-pressed="${!!on}">${on ? (sl==='armor'?'Worn':sl==='shield'?'Shield up':'In hand') : (sl==='armor'?'Wear':sl==='shield'?'Use shield':'Wield')}</button>`;
  const b0 = gbase(g);
- const magicUI = MAGIC_W[b0] ? `<div class="row"><label class="lbl" for="wt${id}${k}">Weapon type</label><select id="wt${id}${k}" data-hid="${id}" data-iwt="${k}">${Object.keys(WEAP).filter(x=>x!=='None').map(x=>`<option${x===(g.wt||'Hand weapon')?' selected':''}>${x}</option>`).join('')}</select></div>`
+ const magicUI = isMW(b0) ? `<div class="row"><label class="lbl" for="wt${id}${k}">Weapon type</label><select id="wt${id}${k}" data-hid="${id}" data-iwt="${k}">${Object.keys(WEAP).filter(x=>x!=='None').map(x=>`<option${x===(g.wt||'Hand weapon')?' selected':''}>${x}</option>`).join('')}</select></div>`
   : b0==='Magic armor' ? `<div class="row"><label class="lbl" for="mt${id}${k}">Type</label><select id="mt${id}${k}" data-hid="${id}" data-imt="${k}">${MAGIC_A_TYPES.map(x=>`<option${x===(g.mt||'Light armor')?' selected':''}>${x}</option>`).join('')}</select><select data-hid="${id}" data-imb="${k}" aria-label="Bonus">${[1,2].map(v=>`<option value="${v}"${v===(g.mb||1)?' selected':''}>+${v}</option>`).join('')}</select></div>` : '';
  const isScroll = it && it[4].name, sp = isScroll && g.spell ? SPELLS[g.spell] : null;
  const note = sp ? sp.t + (g.note ? ' · ' + g.note : '') : isScroll ? (g.note || '') : it ? it[0] + (g.note ? ' · ' + g.note : '') : (g.note || '');
@@ -2730,13 +2731,13 @@ function renderPad(){
  pad.hidden = false;
  const head = `<div class="row"><h3>${atk?'Attack':'Defend against'} ${fname} <span class="mono">L${L0}</span></h3><button class="ibtn" data-padx aria-label="Close">${ico('x')}</button></div>`;
  if(!h){ pad.innerHTML = head + `<div class="say">No one is standing.</div>`; return; }
- const s = stats(h), die = tierDie(h), [dmax, dex] = DIEX[tierH(h)-1], bon = atk ? s.atk : s.def, list = atk ? s.A : s.D;
+ const s = stats(h), die = tierDie(h), mw = atk && (()=>{ const m = worn(h,'main'); return m && gbase(m)==='Masterwork weapon'; })(), [dmax, dex0] = DIEX[tierH(h)-1], dex = dex0 - (mw?1:0), bon = atk ? s.atk : s.def, list = atk ? s.A : s.D;
  const target = atk ? L0 : L0+1, need = target - bon;
  const needTxt = need<=2 ? `2+ on the ${die} (only a 1 fails)` : need<=dmax ? `${need}+ on the ${die}` : `more than a ${die} can show: you need an explosion (${dex}+) and then the rest`;
  const who = `<div class="pwho" role="group" aria-label="Who rolls">${alive.map(x=>`<button class="buyer hcx" data-ph="${x.id}" aria-pressed="${x.id===h.id}"${hc(x)}><b>${esc(who_(x))}</b><span>${die===tierDie(x)?'':tierDie(x)+' '}${sgn(atk?stats(x).atk:stats(x).def)}</span></button>`).join('')}</div>`;
  const lines = list.length ? list.map(([l,v,cx])=>`<div class="bdl${cx?' bx':''}"><span>${esc(l)}</span><b>${sgn(v)}</b></div>`).join('') : `<div class="bdl"><span>No bonuses</span><b>+0</b></div>`;
  const bd = `<div class="pbd"><div class="bdl"><span>Roll</span><b>${die}</b></div>${lines}<div class="bdl ptot"><span>${esc(who_(h))} rolls</span><b>${die} ${sgn(bon)}</b></div>
-  <div class="say">${atk ? `To hit, the total must reach <b>${L0}</b> (the foe's L). Every full ${L0} is ${major?'1 damage':'1 kill'}.` : `To block, the total must beat <b>${L0}</b>: ${L0+1} or more.`} So you need <b>${needTxt}</b>. A ${dex}${dex<dmax?'+':''} explodes: roll again and add. ${ref(atk?91:93, atk?'p.91':'p.93')}</div></div>`;
+  <div class="say">${atk ? `To hit, the total must reach <b>${L0}</b> (the foe's L). Every full ${L0} is ${major?'1 damage':'1 kill'}.` : `To block, the total must beat <b>${L0}</b>: ${L0+1} or more.`} So you need <b>${needTxt}</b>. A ${dex}${dex<dmax?'+':''} explodes${mw?' (Masterwork weapon)':''}: roll again and add. ${ref(atk?91:93, atk?'p.91':'p.93')}</div></div>`;
  const last = padDice[padDice.length-1], done = padDice.length && (padDice[0]===1 || last<dex);
  let roll = '';
  if(!done){
