@@ -814,6 +814,37 @@ tr:first-child td{border-top:0}
 .foes{padding-bottom:20px}
 @media (max-width:520px){.fight>.hrows{max-height:30vh}}
 
+/* Attack / Defend helper */
+.pad{max-height:78%;overflow-y:auto;overscroll-behavior:contain}
+.pwho{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pwho .buyer{flex:1 1 0;min-width:96px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;align-items:start}
+.pbd{border:2px solid var(--rule);padding:8px 10px}
+.pbd .bdl{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed var(--rule)}
+.pbd .bdl b{font-family:var(--f-num)}
+.pbd .ptot{border-bottom:0;border-top:2px solid var(--ink);margin-top:4px;padding-top:6px;font-weight:800}
+.pbd .ptot b{font-size:20px}
+.pbd .say{margin-top:8px}
+.proll .numpad{margin:6px 0 10px}
+.pfaces{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+.pfaces button{min-height:56px;font-size:26px!important}
+.pchain{font:800 22px var(--f-num);margin-bottom:4px}
+.pres{font-size:18px;line-height:1.4;padding:10px 12px;border-left:6px solid var(--hot);background:var(--paper2);margin:4px 0 10px}
+.pres b{font-family:var(--f-num);font-size:22px}
+.pres.miss{border-left-color:var(--rule)}
+.proll .row{gap:8px;flex-wrap:wrap}
+.grmx{margin-left:6px;flex:none}
+.cntask{margin-bottom:8px}
+@media (orientation:landscape) and (max-height:900px) and (min-width:700px){
+ .hrow,.hrow .hn{min-height:44px}
+ .hrow .hn{padding:2px 8px 2px 10px}
+ .hrow .hn b{font-size:17px}
+ .hrow .pthumb{width:30px;height:30px}
+ .hrow .cell{width:30px;height:32px}
+ .hrow .cell svg{width:20px;height:20px}
+ .hrow .lifen{font-size:19px!important}
+}
+
 </style>
 </head>
 <body>
@@ -2229,13 +2260,11 @@ function gHTML(g,j){
  let body = '';
  if(!chosen){
   const list = (MON[envNow()]||MON.d)[g.t] || [];
-  body = `<div class="say">Which ${major?'monster':'foes'} did you roll? ${ref(pg, `${TNAME[g.t]} table p.${pg}`)}</div>
-   <div class="picklist">${list.map(r=>`<button class="btn sm" data-g="${j}" data-pickm="${esc(r[0])}">${esc(r[0])}</button>`).join('')}<button class="btn sm blue" data-g="${j}" data-pickm="__other">Other…</button></div>`;
- } else if(!major && !g.counted){
-  body = `<div class="say">How many? Roll <b class="mono">${esc(g.dice||'the dice')}</b>, then tap the number.</div>
-   <div class="numpad" role="group" aria-label="Number of foes">${Array.from({length:18},(_,k)=>`<button data-g="${j}" data-cnt="${k+1}">${k+1}</button>`).join('')}</div>
-   <div class="row"><span class="say">More than 18?</span><button class="btn sm" data-g="${j}" data-cnt="${Math.max(19,g.n)}">Use ${Math.max(19,g.n)}</button></div>`;
+  void list;
+  body = `<div class="say">Pick which ${major?'monster':'foes'} you rolled from the list above. ${ref(pg, `${TNAME[g.t]} table p.${pg}`)}</div>`;
  } else {
+  const countAsk = !major && !g.counted ? `<div class="cntask"><div class="say">How many? Roll <b class="mono">${esc(g.dice||'the dice')}</b>, then tap the number (or use − / + below).</div>
+   <div class="numpad" role="group" aria-label="Number of foes">${Array.from({length:18},(_,k)=>`<button data-g="${j}" data-cnt="${k+1}">${k+1}</button>`).join('')}</div></div>` : '';
   let marks = ''; for(let k=1;k<=g.n;k++){ const dmg = k<=g.hit, fr = k>lo && k<=hi;
    marks += major ? `<button class="cell foe maj${dmg?'':' on'}${fr?' fresh':''}" data-g="${j}" data-hit="${k}" aria-label="${k} damage">${CELL}</button>`
                   : `<button class="cell foe${dmg?' kill':''}${fr?' fresh':''}" data-g="${j}" data-hit="${k}" aria-label="${k} slain">${CELLX}</button>`; }
@@ -2245,13 +2274,14 @@ function gHTML(g,j){
   else if(g.fled) alert = `<div class="alert done">They fled.</div>`;
   else if(!major && left < g.n/2 && !noMorale && !g.morale) alert = `<div class="alert">Under half their number: roll Morale once (${moraleTxt(g)}). 1–3 they run away. ${ref(94,'p.94')}<div class="row"><button class="btn sm" data-g="${j}" data-mor="fled">They ran</button><button class="btn sm" data-g="${j}" data-mor="stay">They stay</button></div></div>`;
   else if(major && g.hit > g.n/2 && g.L>1) alert = `<div class="alert">Lost over half its Life: its Level drops to <b class="mono">L${effL(g)}</b>.${g.react==='Fight'&&!g.boss&&!g.morale?` A "Fight" foe now tests Morale (${moraleTxt(g)}; 1–3 it flees).<div class="row"><button class="btn sm" data-g="${j}" data-mor="fled">It fled</button><button class="btn sm" data-g="${j}" data-mor="stay">It stays</button></div>`:''}</div>`;
-  body = `<div class="cells marks" role="group" aria-label="${major?'Damage':'Slain'}">${marks}</div>
+  body = `${countAsk}<div class="cells marks" role="group" aria-label="${major?'Damage':'Slain'}">${marks}</div>
    <div class="gline"><span class="cnt">${major?`Life ${left}/${g.n}`:`${left} of ${g.n} left`}</span>
     <span class="lvctl"><button data-g="${j}" data-gn="-1" aria-label="${major?'Lower Life':'One fewer'}">${ico('minus')}</button><button data-g="${j}" data-gn="1" aria-label="${major?'Raise Life':'One more'}">${ico('plus')}</button></span>
-    ${!major?`<button class="btn sm" data-g="${j}" data-recount>Recount</button>`:''}
+    ${!major&&g.counted?`<button class="btn sm" data-g="${j}" data-recount>Recount</button>`:''}
     <span class="grow"></span>
-    <button class="btn solid sm" data-g="${j}" data-hitpad ${left<=0||g.fled?'disabled':''}>Attack total…</button></div>
-   <div class="say">Attack total ÷ L${effL(g)} = ${major?'damage':'kills'}. Or tap the cells.</div>
+    <button class="btn solid sm" data-g="${j}" data-hitpad ${left<=0||g.fled?'disabled':''}>Attack…</button>
+    <button class="btn sm" data-g="${j}" data-defpad ${left<=0||g.fled?'disabled':''}>Defend…</button></div>
+   <div class="say">Hit on ${effL(g)}+ · block on ${effL(g)+1}+ · every full ${effL(g)} is ${major?'1 damage':'1 kill'}. Or tap the cells.</div>
    ${g.mon ? `<div class="say stl">${statLine(g)}</div><div class="say">${major?`L${g.L} · ${g.n} Life at party level ${hclNow()}. `:''}Special rules and Reactions: see the table.</div>` : ''}
    ${alert}`;
  }
@@ -2263,10 +2293,11 @@ function gHTML(g,j){
  const more = openGrp.has(j) ? `<div class="gmore">
    <div class="row"><label class="lbl" for="re${j}">Reaction</label><select id="re${j}" data-g="${j}" data-gf="react">${reacts.map(r=>`<option${r===g.react?' selected':''} value="${r}">${r||'not rolled'}</option>`).join('')}</select>${ref(101,'p.101')}</div>
    <input data-g="${j}" data-gf="note" value="${esc(g.note)}" placeholder="Treasure, special rules…" aria-label="Notes on this foe">
-   <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn sm redp" data-g="${j}" data-grm>Remove this foe</button></div></div>` : '';
+</div>` : '';
  return `<div class="grp${left<=0||g.fled?' over':''}" data-cat="${g.t}">
-  <div class="ghd"><div class="gname">${chosen ? monSelect(g,j) : esc(TNAME[g.t])}</div>${chosen?`<span class="gtype">${TNAME[g.t]}</span>`:''}
-   <span class="lvctl"><button data-g="${j}" data-gl="-1" aria-label="Lower Level">${ico('minus')}</button><b>L${g.L}</b><button data-g="${j}" data-gl="1" aria-label="Raise Level">${ico('plus')}</button></span></div>
+  <div class="ghd"><div class="gname">${monSelect(g,j)}</div>${chosen?`<span class="gtype">${TNAME[g.t]}</span>`:''}
+   <span class="lvctl"><button data-g="${j}" data-gl="-1" aria-label="Lower Level">${ico('minus')}</button><b>L${g.L}</b><button data-g="${j}" data-gl="1" aria-label="Raise Level">${ico('plus')}</button></span>
+   <button class="ibtn grmx" data-g="${j}" data-grm aria-label="Remove ${esc(g.name||TNAME[g.t])} from the fight" title="Remove">${ico('x')}</button></div>
   ${body}${boss}
   <div class="row" style="margin-top:6px">${chosen?ref(pg, `${TNAME[g.t]} table p.${pg}`):''}<span class="grow"></span><button class="btn sm" data-g="${j}" data-gmore aria-expanded="${openGrp.has(j)}">${openGrp.has(j)?'Less':'Reaction, notes…'}</button></div>
   ${more}
@@ -2572,16 +2603,48 @@ $('subtabs').addEventListener('click', e=>{ const b = e.target.closest('.sub'); 
 function goHero(id){ HID = id; K.store.set('hid', id); sub = 'heroes'; K.store.set('psub', sub); render(); }
 
 /* attack-total pad */
+let padMode = 'atk', padHero = '', padDice = [], padTyped = false;
+const DIEX = [[6,6],[8,7],[10,8],[12,9],[20,10]];
+function openPad(j, mode){ padFor = j; padMode = mode; padDice = []; padTyped = false; renderPad(); }
 function renderPad(){
  const pad = $('pad'), g = S.enc.g[padFor];
  if(!g || sub!=='fight'){ pad.hidden = true; padFor = -1; return; }
- const L0 = effL(g);
+ const L0 = effL(g), major = isMajor(g), fname = esc(g.name||TNAME[g.t]), atk = padMode==='atk', left = g.n - g.hit;
+ const alive = S.heroes.filter(x=>x.life>0);
+ let h = byId(padHero); if(!h || h.life<=0){ h = alive[0]; padHero = h ? h.id : ''; }
  pad.hidden = false;
- pad.innerHTML = `<div class="row"><h3>Attack total vs ${esc(g.name||TNAME[g.t])} <span class="mono">L${L0}</span></h3><button class="ibtn" data-padx aria-label="Close">${ico('x')}</button></div>
-  <div class="say">Tap the total you rolled (d6 + bonus, exploding 6s added). It is divided by L${L0}: ${isMajor(g)?'damage':'kills'}.</div>
-  <div class="numpad">${Array.from({length:24},(_,k)=>`<button data-tot="${k+1}">${k+1}</button>`).join('')}</div>
-  <form class="row" id="totform"><input id="totin" inputmode="numeric" placeholder="25+" aria-label="Larger total" style="width:90px"><button class="btn sm" type="submit">Apply</button><span class="grow"></span><button class="btn sm" type="button" data-tot="0">Missed</button></form>`;
+ const head = `<div class="row"><h3>${atk?'Attack':'Defend against'} ${fname} <span class="mono">L${L0}</span></h3><button class="ibtn" data-padx aria-label="Close">${ico('x')}</button></div>`;
+ if(!h){ pad.innerHTML = head + `<div class="say">No one is standing.</div>`; return; }
+ const s = stats(h), die = tierDie(h), [dmax, dex] = DIEX[tierH(h)-1], bon = atk ? s.atk : s.def, list = atk ? s.A : s.D;
+ const target = atk ? L0 : L0+1, need = target - bon;
+ const needTxt = need<=2 ? `2+ on the ${die} (only a 1 fails)` : need<=dmax ? `${need}+ on the ${die}` : `more than a ${die} can show: you need an explosion (${dex}+) and then the rest`;
+ const who = `<div class="pwho" role="group" aria-label="Who rolls">${alive.map(x=>`<button class="buyer" data-ph="${x.id}" aria-pressed="${x.id===h.id}"><b>${esc(who_(x))}</b><span>${die===tierDie(x)?'':tierDie(x)+' '}${sgn(atk?stats(x).atk:stats(x).def)}</span></button>`).join('')}</div>`;
+ const lines = list.length ? list.map(([l,v,cx])=>`<div class="bdl${cx?' bx':''}"><span>${esc(l)}</span><b>${sgn(v)}</b></div>`).join('') : `<div class="bdl"><span>No bonuses</span><b>+0</b></div>`;
+ const bd = `<div class="pbd"><div class="bdl"><span>Roll</span><b>${die}</b></div>${lines}<div class="bdl ptot"><span>${esc(who_(h))} rolls</span><b>${die} ${sgn(bon)}</b></div>
+  <div class="say">${atk ? `To hit, the total must reach <b>${L0}</b> (the foe's L). Every full ${L0} is ${major?'1 damage':'1 kill'}.` : `To block, the total must beat <b>${L0}</b>: ${L0+1} or more.`} So you need <b>${needTxt}</b>. A ${dex}${dex<dmax?'+':''} explodes: roll again and add. ${ref(atk?91:93, atk?'p.91':'p.93')}</div></div>`;
+ const last = padDice[padDice.length-1], done = padDice.length && (padDice[0]===1 || last<dex);
+ let roll = '';
+ if(!done){
+  const chain = padDice.length ? `<div class="pchain">${padDice.join(' + ')} <span class="lbl">exploded! Roll again and add</span></div>` : `<div class="lbl">What did the ${die} show?</div>`;
+  roll = `${chain}<div class="numpad pfaces">${Array.from({length:dmax},(_,k)=>`<button data-face="${k+1}">${k+1}</button>`).join('')}</div>`;
+ } else if(padDice[0]===1){
+  roll = `<div class="pres miss"><b>Rolled a 1.</b> A 1 always ${atk?'misses':'fails'}, whatever the bonus.</div>
+   <div class="row">${atk?`<button class="btn solid" data-papply="0">Missed</button>`:`<button class="btn solid" data-plose="1">${esc(who_(h))} loses 1 Life</button><button class="btn" data-plose="2">Loses 2</button>`}<button class="btn" data-preset>Roll again</button></div>`;
+ } else {
+  const sum = padDice.reduce((a,b)=>a+b,0), tot = sum + bon, eq = `${padDice.length>1?`(${padDice.join(' + ')})`:padDice[0]} on the die${bon?` ${bon>0?'+':'−'} ${Math.abs(bon)} bonus`:''} = <b>${tot}</b>`;
+  if(atk){ const k = Math.floor(Math.max(0,tot)/L0), kk = Math.min(k, left);
+   roll = `<div class="pres${k?'':' miss'}">${eq}. ${tot} ÷ ${L0} = <b>${k}</b> ${major?'damage':(k===1?'kill':'kills')}${k>left?` (only ${left} left)`:''}${k?'':': a miss'}.</div>
+    <div class="row"><button class="btn solid" data-papply="${kk}">${kk?`Mark ${kk} ${major?'damage':(kk===1?'kill':'kills')}`:'Missed'}</button><button class="btn" data-preset>Roll again</button></div>`;
+  } else { const ok = tot > L0;
+   roll = `<div class="pres${ok?'':' miss'}">${eq}. ${ok?`Beats ${L0}: <b>blocked</b>.`:`Doesn't beat ${L0}: <b>hit</b>.`}</div>
+    <div class="row">${ok?`<button class="btn solid" data-pblock>Blocked</button>`:`<button class="btn solid" data-plose="1">${esc(who_(h))} loses 1 Life</button><button class="btn" data-plose="2">Loses 2</button>`}<button class="btn" data-preset>Roll again</button></div>`; }
+ }
+ const typed = atk ? (padTyped ? `<div class="say">Tap the total (d6 + bonus, explosions added). It is divided by L${L0}.</div><div class="numpad">${Array.from({length:24},(_,k)=>`<button data-tot="${k+1}">${k+1}</button>`).join('')}</div>
+  <form class="row" id="totform"><input id="totin" inputmode="numeric" placeholder="25+" aria-label="Larger total" style="width:90px"><button class="btn sm" type="submit">Apply</button></form>`
+  : `<button class="btn sm" data-ptype>Already added it up? Tap a total</button>`) : '';
+ pad.innerHTML = head + who + `<div class="pgrid">${bd}<div class="proll">${roll}${typed}</div></div>`;
 }
+function who_(x){ return who(x); }
 function applyTotal(tot){
  const g = S.enc.g[padFor]; if(!g) return;
  const L0 = effL(g), d = tot>0 ? Math.floor(tot/L0) : 0; g.hit = Math.min(g.n, g.hit + d);
@@ -2590,7 +2653,20 @@ function applyTotal(tot){
  else note(tot ? `${tot} ÷ L${L0} → no ${isMajor(g)?'damage':'kills'}` : `Missed ${g.name||TNAME[g.t]}`);
  void j;
 }
-$('pad').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b) return; if('padx' in b.dataset){ padFor = -1; renderPad(); return; } if(b.dataset.tot!==undefined) applyTotal(+b.dataset.tot); });
+$('pad').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b || b.classList.contains('ref')) return; const d = b.dataset;
+ if('padx' in d){ padFor = -1; renderPad(); return; }
+ if(d.tot!==undefined){ applyTotal(+d.tot); return; }
+ if(d.ph){ padHero = d.ph; padDice = []; renderPad(); return; }
+ if(d.face){ padDice.push(+d.face); vib(); renderPad(); return; }
+ if('preset' in d){ padDice = []; renderPad(); return; }
+ if('ptype' in d){ padTyped = true; renderPad(); return; }
+ const g = S.enc.g[padFor], h = byId(padHero); if(!g) return;
+ const fname = g.name||TNAME[g.t], eqs = padDice.join('+');
+ if(d.papply!==undefined){ const k = +d.papply; g.hit = Math.min(g.n, g.hit + k); padFor = -1; render();
+   if(k) commit(`${h?who(h):'Hero'} rolled ${eqs}: ${k} ${isMajor(g)?'damage':(k===1?'kill':'kills')} on ${fname}`); else note(`${h?who(h):'Hero'} missed ${fname}`); return; }
+ if('pblock' in d){ padFor = -1; render(); note(`${h?who(h):'Hero'} blocked ${fname}`); return; }
+ if(d.plose && h){ const n = +d.plose; h.life = clamp(h.life - n, 0, h.max); padFor = -1; render(); commit(`${who(h)} hit by ${fname}: −${n} Life (${h.life}/${h.max})`); return; }
+});
 $('pad').addEventListener('submit', e=>{ e.preventDefault(); const v = parseInt($('totin').value, 10); if(v>0) applyTotal(v); });
 
 /* ---------- party clicks ---------- */
@@ -2617,7 +2693,8 @@ function handle(b, d, h){
  if(d.gl){ g.L = clamp(g.L + +d.gl, 1, 20); return `${g.name||TNAME[g.t]} L${g.L}`; }
  if(d.gn){ g.n = clamp(g.n + +d.gn, 1, 40); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
  if(d.mor){ g.morale = d.mor; g.fled = d.mor==='fled'; return g.fled ? `${g.name||'They'} fled` : `${g.name||'They'} stay and fight`; }
- if('hitpad' in d){ padFor = j; renderPad(); return undefined; }
+ if('hitpad' in d){ openPad(j,'atk'); return undefined; }
+ if('defpad' in d){ openPad(j,'def'); return undefined; }
  if('gmore' in d){ openGrp.has(j) ? openGrp.delete(j) : openGrp.add(j); return null; }
  if('grm' in d){ if(g.met) S.p.major = Math.max(0, S.p.major-1); G.splice(j,1); openGrp.clear(); return `Removed ${g.name||TNAME[g.t]}`; }
  if('ctxopen' in d){ openCtx = !openCtx; return null; }
