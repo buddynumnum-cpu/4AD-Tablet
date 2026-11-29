@@ -928,6 +928,13 @@ tr:first-child td{border-top:0}
 .xlog b{color:var(--ink);margin-right:4px}
 .xlog.on{border-color:var(--ink);color:var(--ink);background:var(--paper2)}
 @media (max-width:520px){ .sub{font-size:13px!important;padding:0 2px!important;letter-spacing:0} .undo{flex-basis:112px!important} }
+.xfights{margin-top:14px;border-top:2px solid var(--rule);padding-top:6px}
+.xfights h4{font:800 18px var(--f-disp);text-transform:uppercase;margin:6px 0}
+.xfight{margin:6px 0;padding:6px 10px;background:var(--paper2)}
+.xfight.live{outline:2px solid var(--hot,var(--ink))}
+.xfres{font:800 16px var(--f-ui);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.xfight ul{margin:4px 0 0;padding:0;list-style:none}
+.xf{padding:3px 0 3px 10px;border-left:4px solid var(--cat,var(--rule));margin:3px 0}
 
 </style>
 </head>
@@ -2590,10 +2597,11 @@ function exploreHTML(){
   <div class="say">Roll d66 for its shape and draw it ${ref(149,'p.149–151')}. Tiles marked C are corridors.</div>
   ${xsel('c', t.r.c, `Roll 2d6 on the Tile Content Table: what’s in this ${t.kind==='corr'?'corridor':'room'}?`, CONTENT_N, 'Look it up…')}<div class="say">Tile Content Table ${ref(152,'p.152')}. Rooms and corridors read different columns.</div>
   ${xcontent(t)}
+  ${xfights(t, X.cur)}
  </div>`;
  const log = X.tiles.map((x,i)=>{ if(x.start) return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>Start</b></button>`;
   const lab = x.r.c ? CLAB[x.r.c] || x.r.c : 'not rolled';
-  return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>${i}</b> ${x.kind==='corr'?'C':'R'} · ${esc(lab)}${x.r.s?' · S':''}</button>`; }).join('');
+  return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>${i}</b> ${x.kind==='corr'?'C':'R'} · ${esc(lab)}${x.r.s?' · S':''}${(x.fights||[]).length?' · ⚔ '+x.fights.map(f=>f.res==='Won'?'won':'fled').join(', '):S.enc.g.some(g=>g.tile===i)?' · ⚔ now':''}</button>`; }).join('');
  return `<div class="explore">
   <div class="encline"><h2>Explore</h2><select data-encenv aria-label="Environment">${envs.map(([k,l])=>`<option value="${k}"${k===ev?' selected':''}>${l}</option>`).join('')}</select></div>
   ${ev==='x'?'<p class="hint">Fiendish Foes use the dungeon tables here; foes come from the Fiendish Foes tables.</p>':''}
@@ -2613,6 +2621,7 @@ function exploreClick(d){
  if(d.xd){ const k = d.xd, min = +d.min, max = +d.max, cur = t && t.r[k];
   const v = (cur===undefined||cur===null||cur==='') ? (+d.d>0 ? min : max) : clamp(+cur + +d.d, min, max);
   xset(k, v); return `Gold: ${v}`; }
+ if('xtofight' in d){ sub = 'fight'; K.store.set('psub', sub); return null; }
  if(d.xfoe && t){ t.fought = t.fought || {}; t.fought[d.xfoe] = true; return 'xfoe'; }
  if(d.xpick && t){ if(t.r[d.xpick+'p']) return undefined; t.r[d.xpick+'p'] = d.v; if(d.v==='clue'){ S.p.clues = (S.p.clues||0) + 1; } return d.v==='clue' ? `+1 Clue (${S.p.clues})` : `Found: ${d.v}`; }
  if('xclue2' in d && t){ if(S.p.clues>=2 && !t.r.pass){ S.p.clues -= 2; t.r.pass = true; return 'Spent 2 Clues: Secret Passage'; } return undefined; }
@@ -2622,6 +2631,22 @@ function xset(k, v){ const X = xs(), t = xtile();
  if(k==='bk'){ X.back = v; return; }
  if(k.startsWith('bw')){ X.br = X.br || {}; X.br[k] = v; return; }
  if(t) t.r[k] = v; }
+
+/* fights started from a tile are written back to that tile */
+function xlogFight(G, res, xp){ const X = xs(); const by = {};
+ G.forEach(g=>{ if(g.tile===undefined || !X.tiles[g.tile]) return; (by[g.tile] = by[g.tile] || []).push(g); });
+ Object.entries(by).forEach(([ti, gs])=>{ const tt = X.tiles[ti]; tt.fights = tt.fights || [];
+  tt.fights.push({res, xp, round: (S.enc.round||{}).n || 1, foes: gs.map(g=>({name:g.name||TNAME[g.t], t:g.t, n:g.n, hit:g.hit, fled:!!g.fled, L:g.L, boss:!!g.boss, react:g.react||''}))}); }); }
+function foeLine(f){ const major = f.t==='w'||f.t==='b';
+ const state = major ? (f.hit>=f.n ? 'slain' : f.fled ? `fled with ${f.n-f.hit} Life left` : `${f.hit}/${f.n} damage`) : `${f.hit} of ${f.n} slain${f.fled && f.hit<f.n ? `, ${f.n-f.hit} fled` : ''}`;
+ return `<li class="xf" data-cat="${f.t}"><b>${esc(f.name)}</b>${major?'':` ×${f.n}`} <span class="lbl">L${f.L}${f.boss?' · Final Boss':''}${f.react?' · '+esc(f.react):''}</span> · ${state}</li>`; }
+function xfights(t, i){ const live = S.enc.g.filter(g=>g.tile===i), past = t.fights || [];
+ if(!live.length && !past.length) return '';
+ let o = `<div class="xfights"><h4>Fights here</h4>`;
+ past.forEach(f=>{ o += `<div class="xfight"><div class="xfres">${esc(f.res)}${f.xp?` · ${esc(f.xp)}`:''}${f.round>1?` · ${f.round} rounds`:''}</div><ul>${f.foes.map(foeLine).join('')}</ul></div>`; });
+ if(past.some(f=>f.res==='Won')) o += `<div class="say" style="margin-top:8px">Loot: roll once on the Treasure Table for the encounter, with the foe’s Treasure modifier (shown on its card, e.g. Treasure −1). Wandering Monsters carry no treasure. ${ref(98,'p.98')}</div>` + xtreasure(t, 'lt');
+ if(live.length) o += `<div class="xfight live"><div class="xfres">In progress (round ${(S.enc.round||{}).n||1}) <button class="btn sm" data-xtofight>Go to the fight →</button></div><ul>${live.map(g=>foeLine({name:g.name||TNAME[g.t], t:g.t, n:g.n, hit:g.hit, fled:g.fled, L:g.L, boss:g.boss, react:g.react})).join('')}</ul></div>`;
+ return o + '</div>'; }
 
 /* ---------- combat rounds: one action per hero, and the right number of Defense rolls ---------- */
 const NOATK = ['Peaceful','Ignore','Flee','Bribe paid','Quest','Offer food and rest'];
@@ -3033,6 +3058,7 @@ function handle(b, d, h){
  /* encounter */
  if(d.add){ const ng = grp(d.add); let msg = `Added ${TNAME[d.add]}`;
   if(isMajor(ng)){ ng.before = S.p.major; S.p.major++; ng.met = true; msg = `Major Foe met (${S.p.major}). Final Boss check: d6 + ${ng.before}; ${bossNeed(ng.before)}`; }
+  { const X = xs(), tt = X.tiles[X.cur]; if(tt && !tt.start) ng.tile = X.cur; }
   G.push(ng); openGrp.delete(G.length-1); return msg; }
  if(d.pickm!==undefined){ if(d.pickm==='__other'){ g.custom = true; g.mon = ''; g.dice = ''; if(!isMajor(g)) g.counted = false; return 'Foe: other'; } pickMon(g, d.pickm); return `${g.name}: L${g.L}${isMajor(g)?`, ${g.n} Life`:`, roll ${g.dice}`}`; }
  if(d.cnt){ g.n = +d.cnt; g.hit = 0; g.counted = true; prevHit[j] = 0; return `${g.n} ${g.name||TNAME[g.t]}`; }
@@ -3054,9 +3080,10 @@ function handle(b, d, h){
   G.forEach(x=>{ if(isMajor(x) && (x.hit>=x.n || x.fled)){ xp++; if(x.boss){ xp++; S.p.boss = true; } } });
   if(minor){ S.p.minor++; msgs.push('+1 Minor fight'); if(S.p.minor>=10){ S.p.minor = 0; xp++; msgs.push('10 Minor fights'); } }
   S.p.xp += xp; if(xp) msgs.push(`+${xp} XP roll${xp>1?'s':''}`);
+  xlogFight(G, 'Won', msgs.filter(m=>/XP/.test(m)).join(' · '));
   msgs.push(...resetCombat()); S.enc.g = []; S.enc.ctx = {}; openGrp.clear(); openCtx = false;
   return 'Won · ' + (msgs.length ? msgs.join(' · ') : 'encounter cleared'); }
- if('end' in d){ const m = resetCombat(); S.enc.g = []; S.enc.ctx = {}; openGrp.clear(); openCtx = false; return ['Encounter cleared, no XP', ...m].join(' · '); }
+ if('end' in d){ xlogFight(G, 'Fled or avoided', 'no XP'); const m = resetCombat(); S.enc.g = []; S.enc.ctx = {}; openGrp.clear(); openCtx = false; return ['Encounter cleared, no XP', ...m].join(' · '); }
  /* XP */
  if('xpgo' in d){ openXP = h.id; return null; }
  if('xpx' in d){ openXP = ''; return null; }
