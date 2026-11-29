@@ -2669,6 +2669,7 @@ function roundHTML(){
  return `<div class="round">
   <div class="rhd"><b>Round ${R.n}</b><label class="chk"><input type="checkbox" data-rcorr${R.corr?' checked':''}> In a corridor</label><span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
   <div class="rrow"><span class="lbl">Heroes act (${Object.keys(R.acted).filter(k=>alive.some(x=>x.id===k)).length}/${alive.length})</span>${acts}</div>
+  ${alive.filter(x=>(x.uses||[]).some(u=>u.name==='Healing')).map(x=>{ const u = x.uses.find(y=>y.name==='Healing'); return `<div class="rrow"><button class="btn sm hcb" data-hid="${x.id}" data-healgo${hc(x)} ${u.left>0&&!R.acted[x.id]?'':'disabled'}>${esc(who(x))}: cast Healing (${u.left} left)…</button></div>`; }).join('')}
   <div class="rrow"><span class="lbl">Foes' attacks: Defense rolls ${done}/${T}</span>${defs}</div>
   <div class="say">${split}${odd.length?` Check the foe's entry for: ${esc(odd.join(', '))}.`:''} ${ref(97,'p.97')}</div>
  </div>`;
@@ -2830,7 +2831,7 @@ function abilHTML(h){
  const pass = A ? A.pass.map(([nm,t])=>`<div class="abrow"><b>${nm}</b><span>${esc(t).replace(/\+L\b/g,`+L (L=<em class="lv">${L}</em>)`)}</span></div>`).join('') : '';
  const uses = A && A.use ? h.uses.map((u,j)=>{ const d0 = A.use[u.name]; if(!d0) return '';
    let d=''; for(let k=1;k<=u.max;k++) d+=`<button class="cell blue${k<=u.left?' on':''}" data-hid="${id}" data-u="${j}" data-k="${k}" aria-label="${esc(u.name)}: ${k} left">${CELL}</button>`;
-   return `<div class="abrow"><div class="row"><b>${esc(u.name)}</b><span class="lbl">${u.left} of ${u.max} left · per adventure</span></div><div class="cells">${d}</div><span class="abt">${esc(d0).replace(/d6\+L\b/,`d6+L (L=<em class="lv">${L}</em>)`)}</span></div>`; }).join('') : '';
+   return `<div class="abrow"><div class="row"><b>${esc(u.name)}</b><span class="lbl">${u.left} of ${u.max} left · per adventure</span></div><div class="cells">${d}</div><span class="abt">${esc(d0).replace(/d6\+L\b/,`d6+L (L=<em class="lv">${L}</em>)`)}</span>${u.name==='Healing'?`<div class="row" style="margin-top:6px"><button class="btn sm solid" data-hid="${id}" data-healgo ${u.left>0&&h.life>0?'':'disabled'}>Cast Healing…</button></div>`:''}</div>`; }).join('') : '';
  let tr = '';
  if(T){
   const slots = T.two ? 2 : 1; h.traits = h.traits || [];
@@ -2969,10 +2970,30 @@ $('subtabs').addEventListener('click', e=>{ const b = e.target.closest('.sub'); 
 function goHero(id){ HID = id; K.store.set('hid', id); sub = 'heroes'; K.store.set('psub', sub); render(); }
 
 /* attack-total pad */
-let padMode = 'atk', padHero = '', padDice = [], padTyped = false;
+let padMode = 'atk', padHero = '', padDice = [], padTyped = false, padSpell = -1, padSleep = 0;
 const DIEX = [[6,6],[8,7],[10,8],[12,9],[20,10]];
-function openPad(j, mode){ padFor = j; padMode = mode; padDice = []; padTyped = false; renderPad(); }
+function openPad(j, mode){ padFor = j; padMode = mode; padDice = []; padTyped = false; padSpell = -1; padSleep = 0; renderPad(); }
+let healFrom = '', healDie = 0;
+function openHeal(hid){ healFrom = hid; healDie = 0; padFor = -1; renderHeal(); }
+function renderHeal(){
+ const pad = $('pad'), h = byId(healFrom);
+ if(!h || !['fight','heroes','explore'].includes(sub)){ pad.hidden = true; healFrom = ''; return; }
+ const u = (h.uses||[]).find(x=>x.name==='Healing'), holy = carries(h,'Holy symbol of healing'), bon = h.lvl + (holy?2:0);
+ pad.hidden = false;
+ const head = `<div class="row"><h3>${esc(who(h))}: Healing prayer</h3><button class="ibtn" data-hx aria-label="Close">${ico('x')}</button></div>`;
+ if(!u || u.left<=0){ pad.innerHTML = head + `<div class="alert">No Healing prayers left this adventure.</div>`; return; }
+ const bd = `<div class="pbd"><div class="bdl"><span>Roll</span><b>d6</b></div><div class="bdl"><span>Cleric +L</span><b>+${h.lvl}</b></div>${holy?'<div class="bdl"><span>Holy symbol of healing</span><b>+2</b></div>':''}<div class="bdl ptot"><span>Heals</span><b>d6 +${bon}</b></div>
+  <div class="say">1 turn, no free hand needed. ${u.left} of ${u.max} prayers left this adventure. Nobody goes above their max Life. ${ref(28,'p.28')}</div></div>`;
+ let roll = '';
+ if(!healDie) roll = `<div class="lbl">What did the d6 show?</div><div class="numpad pfaces">${[1,2,3,4,5,6].map(k=>`<button data-hface="${k}">${k}</button>`).join('')}</div>`;
+ else { const tot = healDie + bon, alive = S.heroes.filter(x=>x.life>0);
+  roll = `<div class="pres">${healDie} on the die + ${bon} = <b>${tot}</b> Life.</div><div class="lbl">Heal who?</div>
+   <div class="pwho">${alive.map(x=>{ const gain = Math.min(tot, x.max - x.life); return `<button class="buyer hcx" data-hto="${x.id}"${hc(x)} ${gain?'':'disabled'}><b>${esc(who(x))}</b><span>${x.life}/${x.max}${gain?` → ${x.life+gain}`:' full'}</span></button>`; }).join('')}</div>
+   <div class="row"><button class="btn sm" data-hface="0">Roll again</button></div>`; }
+ pad.innerHTML = head + `<div class="pgrid">${bd}<div class="proll">${roll}</div></div>`;
+}
 function renderPad(){
+ if(healFrom){ renderHeal(); return; }
  const pad = $('pad'), g = S.enc.g[padFor];
  if(!g || sub!=='fight'){ pad.hidden = true; padFor = -1; return; }
  const L0 = effL(g), major = isMajor(g), fname = esc(g.name||TNAME[g.t]), atk = padMode==='atk', left = g.n - g.hit;
@@ -3009,9 +3030,30 @@ function renderPad(){
  const typed = atk ? (padTyped ? `<div class="say">Tap the total (d6 + bonus, explosions added). It is divided by L${L0}.</div><div class="numpad">${Array.from({length:24},(_,k)=>`<button data-tot="${k+1}">${k+1}</button>`).join('')}</div>
   <form class="row" id="totform"><input id="totin" inputmode="numeric" placeholder="25+" aria-label="Larger total" style="width:90px"><button class="btn sm" type="submit">Apply</button></form>`
   : `<button class="btn sm" data-ptype>Already added it up? Tap a total</button>`) : '';
+ /* spells as an attack: Lightning, Fireball, Sleep (p.68–69) */
+ const OFF = ['Lightning','Fireball','Sleep'];
+ const rdy = atk && h.slots ? h.slots.map((x,j)=>[x,j]).filter(([x])=>!x.used && OFF.includes(x.s)) : [];
+ if(padSpell>=0 && !rdy.some(([,j])=>j===padSpell)) padSpell = -1;
+ const acts = rdy.length ? `<div class="row pacts"><span class="lbl">Action</span><button class="btn sm${padSpell<0?' solid':''}" data-pspell="-1">Weapon</button>${rdy.map(([x,j])=>`<button class="btn sm${padSpell===j?' solid':''}" data-pspell="${j}">Cast ${x.s}</button>`).join('')}</div>` : '';
+ let bdX = bd, rollX = roll, typedX = typed;
+ if(atk && padSpell>=0){ const sp = h.slots[padSpell].s, cr = rolls(h).find(r=>r.key==='cast') || {rows:[], notes:[], total:0}, sb = cr.total;
+  const rule = sp==='Lightning' ? `Hits if the total reaches <b>${L0}</b>: ${major?'2 damage':'slays 1 foe'}.` : sp==='Fireball' ? (major ? `Hits if the total reaches <b>${L0}</b>: 1 damage.` : `Slays (total − ${L0}) foes, and at least 1 even if the roll fails.`) : `Works if the total reaches <b>${L0}</b>: ${major?'it falls asleep (subdue or slay it)':`d6 + ${h.lvl} of them fall asleep`}. Not on undead, elementals and other Unliving foes, most dragons, or L11+.`;
+  bdX = `<div class="pbd"><div class="bdl"><span>Roll</span><b>${die}</b></div>${cr.rows.map(([l,v])=>`<div class="bdl"><span>${esc(l)}</span><b>${sgn(v)}</b></div>`).join('') || '<div class="bdl"><span>No bonus</span><b>+0</b></div>'}<div class="bdl ptot"><span>${esc(sp)}</span><b>${die} ${sgn(sb)}</b></div>
+   <div class="say">${rule} ${cr.notes.map(esc).join(' ')} Check the foe’s entry for immunities. ${ref(sp==='Sleep'?69:68, sp==='Sleep'?'p.69':'p.68')}</div></div>`;
+  typedX = '';
+  if(!done){ rollX = roll; }
+  else { const sum = padDice.reduce((a,b)=>a+b,0), tot = sum + sb, ok = tot >= L0, eq = `${padDice.length>1?`(${padDice.join(' + ')})`:padDice[0]} on the die${sb?` + ${sb}`:''} = <b>${tot}</b>`;
+   let k = 0, txt = '';
+   if(sp==='Lightning'){ k = ok ? (major?2:1) : 0; txt = ok ? `${major?'2 damage':'1 foe slain'}.` : `Doesn’t reach ${L0}: the spell is wasted.`; }
+   else if(sp==='Fireball'){ if(major){ k = ok?1:0; txt = ok ? '1 damage.' : `Doesn’t reach ${L0}: wasted.`; } else { k = Math.max(1, tot - L0); txt = `${tot} − ${L0} = ${tot-L0}${tot-L0<1?', but a Fireball always slays at least 1':''}: <b>${k}</b> slain.`; } }
+   else { if(!ok) txt = `Doesn’t reach ${L0}: the spell is wasted.`; else if(major){ k = left; txt = 'It falls asleep: you may subdue or slay it.'; } else if(!padSleep) txt = `It works! How many fall asleep? Roll d6 and add ${h.lvl}.`; else { k = padSleep + h.lvl; txt = `${padSleep} + ${h.lvl} = <b>${k}</b> fall asleep (subdue or slay them).`; } }
+   const kk = Math.min(k, left), needSleep = sp==='Sleep' && ok && !major && !padSleep;
+   rollX = `<div class="pres${ok||kk?'':' miss'}">${eq}. ${txt}</div>
+    ${needSleep ? `<div class="numpad pfaces">${[1,2,3,4,5,6].map(f=>`<button data-psl="${f}">${f}</button>`).join('')}</div>` : `<div class="row"><button class="btn solid" data-papply="${kk}">${kk ? (sp==='Sleep' ? `Mark ${kk} asleep (out of the fight)` : `Mark ${kk} ${major?'damage':(kk===1?'kill':'kills')}`) : 'Spell wasted'}</button><button class="btn" data-preset>Roll again</button></div>`}`; }
+ }
  const blocked = !alive.some(can);
  if(blocked){ pad.innerHTML = head + `<div class="alert">${atk ? 'Every hero has already acted this round.' : `All ${T} of the foes' attacks have been defended this round.`} Tap <b>Next round</b> when you're ready.${atk ? ' To fix a mistake, tap a hero’s name in the round box to change who has acted.' : ' To fix a mistake, use Undo.'}</div><div class="row" style="margin-top:8px"><button class="btn solid" data-prnext>Next round</button></div>`; return; }
- pad.innerHTML = head + who + `<div class="pgrid">${bd}<div class="proll">${roll}${typed}</div></div>`;
+ pad.innerHTML = head + who + acts + `<div class="pgrid">${bdX}<div class="proll">${rollX}${typedX}</div></div>`;
 }
 function who_(x){ return who(x); }
 function applyTotal(tot){
@@ -3023,16 +3065,26 @@ function applyTotal(tot){
  void j;
 }
 $('pad').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b || b.classList.contains('ref')) return; const d = b.dataset;
+ if('hx' in d){ healFrom = ''; renderPad(); return; }
+ if(d.hface!==undefined){ healDie = +d.hface; vib(); renderHeal(); return; }
+ if(d.hto){ const c = byId(healFrom), x = byId(d.hto), u = c && (c.uses||[]).find(y=>y.name==='Healing'); if(!c || !x || !u || u.left<=0) return;
+   const tot = healDie + c.lvl + (carries(c,'Holy symbol of healing')?2:0), before = x.life; x.life = Math.min(x.max, x.life + tot); u.left--;
+   if(S.enc.g.some(g=>g.hit<g.n && !g.fled)) rnd().acted[c.id] = true;
+   healFrom = ''; render(); commit(`${who(c)} heals ${who(x)}: rolled ${healDie}+${tot-healDie} = ${tot}, +${x.life-before} Life (${x.life}/${x.max})${tot>x.life-before?` · ${tot-(x.life-before)} wasted`:''}`); return; }
  if('padx' in d){ padFor = -1; renderPad(); return; }
  if(d.tot!==undefined){ applyTotal(+d.tot); return; }
- if(d.ph){ padHero = d.ph; padDice = []; renderPad(); return; }
+ if(d.ph){ padHero = d.ph; padDice = []; padSpell = -1; padSleep = 0; renderPad(); return; }
+ if(d.pspell!==undefined){ padSpell = +d.pspell; padDice = []; padSleep = 0; renderPad(); return; }
+ if(d.psl){ padSleep = +d.psl; vib(); renderPad(); return; }
  if(d.face){ padDice.push(+d.face); vib(); renderPad(); return; }
  if('prnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; padDice = []; render(); renderPad(); commit(`Round ${R.n}`); return; }
- if('preset' in d){ padDice = []; renderPad(); return; }
+ if('preset' in d){ padDice = []; padSleep = 0; renderPad(); return; }
  if('ptype' in d){ padTyped = true; renderPad(); return; }
  const g = S.enc.g[padFor], h = byId(padHero); if(!g) return;
  const fname = g.name||TNAME[g.t], eqs = padDice.join('+');
- if(d.papply!==undefined){ const k = +d.papply; g.hit = Math.min(g.n, g.hit + k); if(h) rnd().acted[h.id] = true; padFor = -1; render();
+ if(d.papply!==undefined){ const k = +d.papply; g.hit = Math.min(g.n, g.hit + k); if(h) rnd().acted[h.id] = true;
+   if(h && padSpell>=0 && h.slots && h.slots[padSpell]){ const sp = h.slots[padSpell].s; h.slots[padSpell].used = true; padFor = -1; padSpell = -1; render(); commit(`${who(h)} casts ${sp} (${eqs}): ${k ? `${k} ${sp==='Sleep'?'asleep':isMajor(g)?'damage':(k===1?'kill':'kills')}` : 'wasted'} on ${fname}`); return; }
+   padFor = -1; render();
    if(k) commit(`${h?who(h):'Hero'} rolled ${eqs}: ${k} ${isMajor(g)?'damage':(k===1?'kill':'kills')} on ${fname}`); else commit(`${h?who(h):'Hero'} missed ${fname}`); return; }
  if('pblock' in d){ if(h){ const R = rnd(); R.def[h.id] = (R.def[h.id]||0) + 1; } padFor = -1; render(); commit(`${h?who(h):'Hero'} blocked ${fname}`); return; }
  if(d.plose && h){ const n = +d.plose; h.life = clamp(h.life - n, 0, h.max); if(padMode==='def'){ const R = rnd(); R.def[h.id] = (R.def[h.id]||0) + 1; } padFor = -1; render(); commit(`${who(h)} hit by ${fname}: −${n} Life (${h.life}/${h.max})`); return; }
@@ -3067,6 +3119,7 @@ function handle(b, d, h){
  if(d.gl){ g.L = clamp(g.L + +d.gl, 1, 20); return `${g.name||TNAME[g.t]} L${g.L}`; }
  if(d.gn){ g.counted = true; g.n = clamp(g.n + +d.gn, 1, 99); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
  if(d.mor){ g.morale = d.mor; g.fled = d.mor==='fled'; return g.fled ? `${g.name||'They'} fled` : `${g.name||'They'} stay and fight`; }
+ if('healgo' in d && h){ openHeal(h.id); return undefined; }
  if('rnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; return `Round ${R.n}`; }
  if(d.ract){ const R = rnd(); R.acted[d.ract] = !R.acted[d.ract]; if(!R.acted[d.ract]) delete R.acted[d.ract]; return `${who(byId(d.ract))}: ${R.acted[d.ract]?'acted':'not acted yet'}`; }
  if('hitpad' in d){ openPad(j,'atk'); return undefined; }
