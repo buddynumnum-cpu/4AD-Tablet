@@ -893,6 +893,9 @@ tr:first-child td{border-top:0}
 .clsf select{flex:1;min-width:0}
 .hsw{width:26px;height:26px;flex:none;background:var(--hc);clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
 
+.ival{gap:8px;align-items:center}
+.ival input{width:96px;flex:none;text-align:center;font:800 20px var(--f-num)}
+
 </style>
 </head>
 <body>
@@ -1902,7 +1905,7 @@ const CAT = [
  ['Silvering (light/hand)','Service',86,'+1 vs were','Silvered weapon: +1 Attack vs were-creatures.'],
  ['Silvering (other)','Service',86,'+1 vs were','Silvered weapon: +1 Attack vs were-creatures.'],
  ['Gilding','Service',87,'+2 vs elementals','Gilded weapon: +2 Attack vs elementals.'],
- // Dungeon Magic Treasure p.158
+ ['Jewel','Treasure',157,'Valuable','Dungeon treasure. Roll 2d6 and multiply by 5 for its value, then type it in. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×5 for its value and type it in',val:1}], ['Gem','Treasure',157,'Valuable','Treasure. Roll its value and type it in. Fungal Grottoes: 2d6×5 or 2d6×10gp. Caverns: 3d6×5 or 3d6×10gp. Fiendish Foes: 2d6×10gp. Sell it in town or offer it as a bribe. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'its value (see the Treasure table) and type it in',val:1}], ['Jewelry','Treasure',185,'Valuable','Fiendish Foes treasure. Roll 2d6 and multiply by 20 for its value, then type it in. Dwarves sell gems and jewelry for 20% more.','',0,{dice:'2d6 ×20 for its value and type it in',val:1}], // Dungeon Magic Treasure p.158
  ['Wand of Sleep','Magic treasure',158,'Casts Sleep','Spend 1 charge to cast Sleep, adding +L. Wizards, illusionists and elves only. Sells for 30gp per charge.','chg',3],
  ['Ring of Teleportation','Magic treasure',158,'Auto Defense','One use: automatically pass a Defense roll and teleport out. Rejoin after the fight. Sells 50gp unused.','use'],
  ["Fools' Gold",'Magic treasure',158,'Auto bribe','One use: satisfies the next bribe, however much is asked. Sells 20gp unused.','use'],
@@ -1952,7 +1955,7 @@ function scrollBonus(h, sp){ const L = h.lvl;
  if(h.cls==='Cleric') return sp==='Blessing' ? `Read it (1 turn), then roll d6 + L (L=<em class="lv">${L}</em>). The scroll is then gone.` : `Read it (1 turn), then roll d6. Clerics add L (L=<em class="lv">${L}</em>) only for Blessing (p.76). The scroll is then gone.`;
  return 'Read it (1 turn), then roll d6 + 1 (non-caster bonus). The scroll is then gone.'; }
 function parseItem(s){ const m = s.match(/^(.*?)\s*\((\d{1,2})\)\s*$/); return m ? {n:m[1].trim(), ch:+m[2]} : {n:s.trim()}; }
-function addGear(h, n, ch){ const it = ITEMS[n], f = h.gear.find(x=>x.n===n && !(it && it[1]==='chg'));
+function addGear(h, n, ch){ const it = ITEMS[n], f = h.gear.find(x=>x.n===n && !(it && (it[1]==='chg' || it[4].val)));
  if(f){ f.q++; return f; }
  const g = {n, q:1}; if(ch){ g.cm = g.ch = ch; } else if(it && it[1]==='chg'){ g.cm = g.ch = it[2]; }
  h.gear.push(g); return g; }
@@ -2451,6 +2454,7 @@ function searchHTML(id){ const st = srch[id] || {}, q = st.q || '', res = findIt
  const own = q.trim() && !CAT.some(r=>r[0].toLowerCase()===q.trim().toLowerCase()) ? `<button class="ires own" data-hid="${id}" data-iown>+ Add “${esc(q.trim())}” as your own item</button>` : '';
  return (q.trim() ? '' : chips) + (rows||own ? `<div class="ireslist">${rows}${own}</div>` : '');
 }
+function sellOf(h, g){ const it = itemInfo(g); if(it && it[4].val) return g.v ? Math.floor(g.v * (h.cls==='Dwarf' ? 1.2 : 1)) : 0; return PRICE[g.n] ? Math.floor(PRICE[g.n]/2) : 0; }
 function itemRow(h, g, k){
  const id = h.id, it = itemInfo(g), kind = it ? it[1] : (g.cm ? 'chg' : (g.use ? 'use' : '')), key = id+':'+k, open = openItem===key;
  let pips = '';
@@ -2467,8 +2471,9 @@ function itemRow(h, g, k){
  const note = sp ? sp.t + (g.note ? ' · ' + g.note : '') : isScroll ? (g.note || '') : it ? it[0] + (g.note ? ' · ' + g.note : '') : (g.note || '');
  const scrollUI = isScroll ? `<div class="row"><select data-hid="${id}" data-iscroll="${k}" aria-label="Spell on this scroll"><option value=""${g.spell?'':' selected'}>Roll d6 for the spell…</option>${Object.keys(SPELLS).map((nm,j)=>`<option value="${nm}"${g.spell===nm?' selected':''}>${j+1} · ${nm}</option>`).join('')}</select>${ref(sp?sp.p:69, `p.${sp?sp.p:69}`)}</div><div class="inote">${scrollBonus(h, g.spell)}</div>` : '';
  return `<div class="irow${kind==='chg'&&g.ch<=0?' empty':''}">
-  <div class="ihead"><button class="iname" data-hid="${id}" data-iopen="${k}" aria-expanded="${open}">${esc(g.n)}</button>${it && it[6] ? `<em class="ist">${esc(it[6])}</em>` : ''}${qty}${act}${eqBtn}</div>
+  <div class="ihead"><button class="iname" data-hid="${id}" data-iopen="${k}" aria-expanded="${open}">${esc(g.n)}</button>${it && it[4].val && g.v ? `<em class="ist">${g.v}gp</em>` : it && it[6] ? `<em class="ist">${esc(it[6])}</em>` : ''}${qty}${act}${eqBtn}</div>
   ${magicUI}${scrollUI}${g.cm ? `<div class="pips" aria-label="${g.ch} of ${g.cm} left">${pips}<span class="ist">${g.ch}/${g.cm}</span></div>` : ''}
+  ${it && it[4].val ? `<div class="row ival"><span class="lbl">Worth</span><input data-hid="${id}" data-ival="${k}" inputmode="numeric" value="${g.v||''}" placeholder="?" aria-label="${esc(g.n)} value in gold"><span class="lbl">gp${g.q>1?' each':''}${h.cls==='Dwarf'&&g.v?` · sells for ${Math.floor(g.v*1.2)}gp (Jewelry Merchant)`:''}</span></div>` : ''}
   ${note ? `<div class="inote">${esc(note)}</div>` : (open || it ? '' : `<div class="inote">Tap the name to note what it does</div>`)}
   ${open ? `<div class="iedit">
     <input data-hid="${id}" data-iname="${k}" value="${esc(g.n)}" aria-label="Item name"><input data-hid="${id}" data-inote="${k}" value="${esc(g.note||'')}" placeholder="${it ? 'Your notes (e.g. which spell, weapon type)' : 'What does it do?'}" aria-label="Item notes">
@@ -2476,7 +2481,7 @@ function itemRow(h, g, k){
     ${it && it[1]!=='chg' && !g.cm ? '' : `<span class="seg"><button data-hid="${id}" data-icm="${k}" data-d="-1" aria-label="Fewer charges">−</button><span class="zv">Charges ${g.cm||0}</span><button data-hid="${id}" data-icm="${k}" data-d="1" aria-label="More charges">+</button></span>`}
     ${it ? '' : `<label class="chk"><input type="checkbox" data-hid="${id}" data-iusechk="${k}"${g.use?' checked':''}> Single use</label>`}
     ${it && it[3] ? ref(it[3], `p.${it[3]}`) : ''}
-    <button class="btn sm redp" data-hid="${id}" data-gsell="${k}">${PRICE[g.n]?`Sell for ${Math.floor(PRICE[g.n]/2)}gp`:'Drop'}</button>
+    <button class="btn sm redp" data-hid="${id}" data-gsell="${k}">${sellOf(h,g)?`Sell for ${sellOf(h,g)}gp`:'Drop'}</button>
    </div>` : ''}
  </div>`;
 }
@@ -2890,7 +2895,7 @@ function handle(b, d, h){
  if(d.icat!==undefined){ const c = d.icat; srch[h.id] = (srch[h.id]||{}).cat===c ? {} : {cat:c}; const el = $('isr-'+h.id); if(el) el.innerHTML = searchHTML(h.id); return undefined; }
  if(d.ipick!==undefined){ return pickItem(h, d.ipick); }
  if('iown' in d){ const p = parseItem((srch[h.id]||{}).q||''); if(!p.n) return undefined; addGear(h, p.n, p.ch); srch[h.id] = {}; openItem = h.id+':'+(h.gear.length-1); return `${p.n} added. Write what it does, and set charges if it has any.`; }
- if(d.gsell!==undefined){ const k = +d.gsell, gg = h.gear[k], pr = PRICE[gg.n], was = isOn(h,gg); if(pr) h.gold = goldOf(h) + Math.floor(pr/2); if(--gg.q<=0){ h.gear.splice(k,1); openItem=''; afterRemove(h, gg, was); } return pr ? `Sold ${gg.n} for ${Math.floor(pr/2)}gp` : `Dropped ${gg.n}`; }
+ if(d.gsell!==undefined){ const k = +d.gsell, gg = h.gear[k], pr = sellOf(h, gg), was = isOn(h,gg); if(pr) h.gold = goldOf(h) + pr; if(--gg.q<=0){ h.gear.splice(k,1); openItem=''; afterRemove(h, gg, was); } return pr ? `Sold ${gg.n} for ${pr}gp` : `Dropped ${gg.n}`; }
  if(d.sl){ const x = h.slots[+d.sl]; x.used = !x.used; return x.used ? `${nm} casts ${x.s}` : `${x.s} ready again`; }
  if(d.tu){ const t = d.tu, k = +d.k, tot = traitUses(h, t); h.tUsed = h.tUsed||{}; const left = tot - (h.tUsed[t]||0); h.tUsed[t] = tot - (left===k ? k-1 : k); return `${t}: ${tot-h.tUsed[t]} left`; }
  if(d.u){ const u = h.uses[+d.u], k = +d.k; u.left = (u.left===k) ? k-1 : k; return `${u.name||'Use'}: ${u.left} of ${u.max}`; }
@@ -2937,6 +2942,7 @@ party.addEventListener('change', e=>{
  if('lightsel' in d){ S.p.light = t.value; render(); commit(t.value ? `${who(byId(t.value))} carries the light` : 'No light carried'); return; }
  if(d.housesel){ handle(t, {house:d.housesel, v:t.value}, null); return; }
  if('hcol' in d && h){ h.color = t.value; render(); commit(`${who(h)}: ${t.value}`); return; }
+ if(d.ival!==undefined && h){ const gg = h.gear[+d.ival]; if(!gg) return; const v = parseInt(t.value,10); gg.v = v>0 ? v : 0; render(); commit(`${gg.n}: worth ${gg.v}gp`); return; }
  if('clsel' in d && h){ const label = handle(t, {cls:t.value, hid:d.hid}, h); if(label){ render(); commit(label); } return; }
  if('gnset' in d){ const g = S.enc.g[+d.g], v = parseInt(t.value,10); if(!g) return; if(v>0){ g.n = clamp(v,1,99); g.hit = Math.min(g.hit, g.n); g.counted = true; } render(); if(v>0) commit(`${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`); return; }
  if('encenv' in d){ K.setEnv(t.value); return; }
@@ -2972,7 +2978,7 @@ function renderShop(){
  const g = goldOf(h);
  const buyers = S.heroes.map(x=>`<button class="buyer hcx" data-buyer="${x.id}" aria-pressed="${x.id===h.id}"${hc(x)}><b>${esc(who(x))}</b><span>${goldOf(x)}gp</span></button>`).join('');
  const list = SHOP.map(([cat,items])=>`<h3>${cat}</h3>${items.map(([nm,pr,pg,dd])=>`<div class="srow2${pr>g?' cant':''}"><div class="sname"><b>${nm}</b><span>${dd}</span></div>${ref(pg, `p.${pg}`)}<button class="btn sm buy" data-buy="${esc(nm)}" ${pr>g?'disabled':''} aria-label="Buy ${esc(nm)} for ${pr}gp">${pr}gp</button></div>`).join('')}`).join('');
- const carry = S.heroes.map(x=>`<div class="carry"><div class="carryh"><b>${esc(who(x))}</b><span class="lbl">${goldOf(x)}gp</span></div><div class="gear">${(x.gear||[]).length ? x.gear.map((it,q)=>`<span class="gchip">${esc(it.n)}${it.q>1?` ×${it.q}`:''}<select data-mv="${x.id}:${q}" aria-label="Give ${esc(it.n)} to"><option value="">give…</option>${S.heroes.map(y=>y.id===x.id?'':`<option value="${y.id}">to ${esc(who(y))}</option>`).join('')}<option value="sell">sell${PRICE[it.n]?` (+${Math.floor(PRICE[it.n]/2)}gp)`:''}</option></select></span>`).join('') : '<span class="lbl">Nothing yet</span>'}</div></div>`).join('');
+ const carry = S.heroes.map(x=>`<div class="carry"><div class="carryh"><b>${esc(who(x))}</b><span class="lbl">${goldOf(x)}gp</span></div><div class="gear">${(x.gear||[]).length ? x.gear.map((it,q)=>`<span class="gchip">${esc(it.n)}${it.q>1?` ×${it.q}`:''}<select data-mv="${x.id}:${q}" aria-label="Give ${esc(it.n)} to"><option value="">give…</option>${S.heroes.map(y=>y.id===x.id?'':`<option value="${y.id}">to ${esc(who(y))}</option>`).join('')}<option value="sell">sell${sellOf(x,it)?` (+${sellOf(x,it)}gp)`:''}</option></select></span>`).join('') : '<span class="lbl">Nothing yet</span>'}</div></div>`).join('');
  el.innerHTML = `<section class="shopsec">
   <h2>Buying for</h2><div class="buyers">${buyers}</div>
   <div class="purse2"><span class="lbl">${esc(who(h))} has</span><span class="gbig">${g}<small>gp</small></span></div>
@@ -2988,8 +2994,8 @@ $('shopPane').addEventListener('click', e=>{ const b = e.target.closest('button'
 });
 $('shopPane').addEventListener('change', e=>{ const t = e.target; if(!t.dataset.mv || !t.value) return;
  const [fid,q] = t.dataset.mv.split(':'), from = byId(fid), it = from.gear[+q]; let msg;
- if(t.value==='sell'){ const pr = PRICE[it.n]; if(pr) from.gold = goldOf(from) + Math.floor(pr/2); msg = pr ? `Sold ${it.n} for ${Math.floor(pr/2)}gp` : `Dropped ${it.n}`; }
- else { const to = byId(t.value), ng = addGear(to, it.n); if(it.cm){ ng.cm = it.cm; ng.ch = it.ch; } if(it.note) ng.note = it.note; if(it.use) ng.use = it.use; msg = `${it.n} → ${who(to)}`; }
+ if(t.value==='sell'){ const pr = sellOf(from, it); if(pr) from.gold = goldOf(from) + pr; msg = pr ? `Sold ${it.n} for ${pr}gp` : `Dropped ${it.n}`; }
+ else { const to = byId(t.value), ng = addGear(to, it.n); if(it.cm){ ng.cm = it.cm; ng.ch = it.ch; } if(it.note) ng.note = it.note; if(it.use) ng.use = it.use; if(it.v) ng.v = it.v; msg = `${it.n} → ${who(to)}`; }
  if(--it.q<=0) from.gear.splice(+q,1);
  render(); commit(msg); });
 
