@@ -783,6 +783,12 @@ tr:first-child td{border-top:0}
 @media (max-width:520px){ .card .ctop{grid-template-areas:"pic name" "pic lv" "pic rm";grid-template-columns:auto minmax(0,1fr)} .card .ctop .lvctl{justify-self:start} }
 .bkload{cursor:pointer}
 .bkload:focus-within::before{outline:3px solid var(--ink);outline-offset:2px}
+.card .ctop .nmrow{grid-area:name;display:flex;align-items:center;gap:6px;min-width:0}
+.card .ctop .nmrow .hname{flex:1;min-width:0}
+.rname{flex:none;width:48px;height:48px;border:2px solid var(--rule);background:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;transform:skewX(var(--skew))}
+.rname .ic{transform:skewX(var(--unskew));width:24px;height:24px}
+.rname:active{background:var(--press)}
+@media (max-width:520px){ .hname{font-size:24px!important} }
 
 </style>
 </head>
@@ -810,6 +816,7 @@ tr:first-child td{border-top:0}
  <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 21V3.5h12V21M3 21h18"/><path d="M14.5 12h1"/></symbol>
  <symbol id="i-sword" viewBox="0 0 24 24"><path d="M20 4l-1 4.5L9 18.5L5.5 15l10-10z"/><path d="M4 13.5l6.5 6.5M3.5 20.5l3-3"/></symbol>
  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 6.1l6.4.5l-4.9 4.2l1.5 6.4L12 16.8l-5.6 3.4l1.5-6.4L3 9.6l6.4-.5z"/></symbol>
+ <symbol id="i-dice" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><circle cx="8.5" cy="8.5" r="1.3"/><circle cx="15.5" cy="15.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/></symbol>
  <symbol id="i-hero" viewBox="0 0 24 24"><path d="M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4.5 21c.5-5 3.5-7.5 7.5-7.5s7 2.5 7.5 7.5"/></symbol>
  <symbol id="i-tally" viewBox="0 0 24 24"><path d="M5 5v14M9 5v14M13 5v14M17 5v14M3 17L20 7"/></symbol>
  <symbol id="i-file" viewBox="0 0 24 24"><path d="M5.5 3h9l4 4v14h-13z"/><path d="M14.5 3v4h4M8.5 12h7M8.5 15.5h7"/></symbol>
@@ -1904,6 +1911,24 @@ function fix(){
 }
 fix();
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+/* v5.1 name generator: original name lists per people, human epithets flavoured by class.
+   Places (Kestar Kell, Espergy, Qaarra, De'ramak, Saumora) and Elidra come from the book's world chapter (p.9–17). */
+const NAMES5 = {
+ human:{ f:['Aldric','Brenna','Corwin','Dalia','Edric','Fenna','Garrick','Hilde','Ivo','Jessa','Kael','Liora','Merek','Nessa','Osric','Petra','Roderick','Sabine','Tamsin','Ulric','Vera','Wystan','Yara','Maren','Tobias','Isolde','Bram','Elowen','Cass','Rowan'] },
+ Warrior:{ e:['Stormshield','Ironside','the Bold','Blackthorn','of Kestar Kell','Redmantle','the Steadfast','Greywall','Oakenshield','of Espergy'] },
+ Cleric:{ e:['of the Dawn','the Devout','Lightbringer','of the Holy Flame','the Mender','Candlewell','of the Quiet Shrine','Brightvow','the Merciful','of Saumora'] },
+ Rogue:{ e:['Lightfoot','Quickfingers','Blackwood','the Fox','Nightglass','Two-Knives','Softstep','the Whisper','Coppercoin','of the Espergy Docks'] },
+ Wizard:{ f:['Alaric','Melchior','Ysolde','Thessaly','Quillon','Morwen','Erasmus','Zephyrine','Balthus','Oriel','Cassian','Mirabel','Theron','Vesper'], e:['the Grey','of the Seventh Tower','Starreader','the Unbound','Inkfinger','of Qaarra','Emberglass','the Learned','Ashwhisper','Moonquill'] },
+ Barbarian:{ a:['Kra','Thar','Ul','Gor','Bru','Sko','Var','Hro','Ska','Ing','Bor','Ra'], b:['gar','dra','nok','mund','rik','ga','thra','bjorn','hild','vek','ka','dis'], e:['of the Frost Hills','Bear-Hand','Skull-Splitter','the Unbowed','Ash-Born','Wolfsister','Stormcaller','of the Long Winter','Iron-Hide','of the Deramak Wilds'] },
+ Dwarf:{ a:['Bor','Dur','Thra','Gim','Kaz','Brom','Dag','Gro','Hel','Thor','Nal','Ost','Brun','Dis'], b:['in','ak','grim','dun','rik','na','li','bek','di','gar','hild','ra','mir','dottir'], e:['Ironfist','Stonebrow','Deepdelver','Coalbeard','Anvilheart','Goldvein','Hammerfall','Granitehold','Flintmantle','Copperkettle'] },
+ Elf:{ a:['Ae','Syl','Ith','Lae','Fa','Eli','Tha','Cae','Ni','Ary','Ela','Mi','Vae','Lu'], b:['thas','lien','driel','wen','ion','ra','nor','lith','vael','sar','neth','riel','dor','ssa'], e:['Moonwhisper','Dawnleaf','Starbrook','of the Silver Boughs','Nightbloom','of Elidra’s Choir','Windsong','Silverfern','Mistweaver','Thornlight'] },
+ Halfling:{ f:['Bilby','Pip','Tansy','Odo','Rosie','Milo','Hob','Daisy','Wilco','Poppy','Fosco','Lily','Nell','Tuck','Merry','Bramble','Clover','Ned'], e:['Underbough','Goodbarrel','Applefoot','Brambleton','Tealeaf','Puddifoot','Hearthstone','Mossbottom','Butterbur','Sweetwater'] }
+};
+const pick = a => a[Math.floor(Math.random()*a.length)];
+function genName(cls){ const N = NAMES5[cls] || {}, H = NAMES5.human.f;
+ const first = N.a ? pick(N.a) + pick(N.b) : pick(N.f || H);
+ const ep = N.e ? pick(N.e) : pick(NAMES5.Warrior.e.concat(NAMES5.Rogue.e));
+ return `${first} ${ep}`; }
 /* v5.1 backup: every '4ad.' key on this device (party, portraits, pins, history, settings). The PDF is not included. */
 const BK_SKIP = new Set(['4ad.prev-backup']);
 function backupText(){ const data = {}; for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k && k.startsWith('4ad.') && !BK_SKIP.has(k)) data[k] = localStorage.getItem(k); }
@@ -2445,7 +2470,7 @@ function card(h){
   <div class="ctop">
    <label class="pframe" title="Tap to choose a portrait">${pimg(h,'pbig')}<input type="file" accept="image/*" data-hid="${id}" data-portrait class="vh" aria-label="Choose a portrait for ${esc(who(h))}"><span class="pcap">${PORT[id]?'Change':'Add portrait'}</span></label>
    ${PORT[id]?`<button class="btn sm pclear" data-hid="${id}" data-prm aria-label="Remove portrait">Remove</button>`:''}
-   <input class="hname" data-hid="${id}" data-f="name" value="${esc(h.name)}" placeholder="Hero name" aria-label="Hero name">
+   <div class="nmrow"><input class="hname" data-hid="${id}" data-f="name" value="${esc(h.name)}" placeholder="Hero name" aria-label="Hero name"><button class="ibtn rname" data-hid="${id}" data-rname aria-label="Roll a random ${esc(h.cls)} name" title="Random name">${ico('dice')}</button></div>
    <span class="lvctl" aria-label="Level"><button data-hid="${id}" data-lv="-1" aria-label="Level down">${ico('minus')}</button><b>L${h.lvl}</b><button data-hid="${id}" data-lv="1" aria-label="Level up">${ico('plus')}</button></span>
   </div>
   <div class="clsrow" role="group" aria-label="Class">${Object.keys(CLS).map(c=>`<button data-hid="${id}" data-cls="${c}" aria-pressed="${c===h.cls}">${c}</button>`).join('')}</div>
@@ -2623,6 +2648,7 @@ function handle(b, d, h){
  if(d.md){ h.max = clamp(h.max + +d.md, 1, 30); h.auto = false; h.life = Math.min(h.life, h.max); return `${nm} max Life ${h.max}`; }
  if(d.lv){ setLevel(h, h.lvl + +d.lv); return `${nm} level ${h.lvl}`; }
  if(d.cls){ if(d.cls===h.cls) return undefined; const nh = mkHero(d.cls, h.name); nh.id = h.id; setLevel(nh, h.lvl); nh.life = nh.max; ['gold','goldSet','notes','gear'].forEach(k=>nh[k]=h[k]); S.heroes[S.heroes.indexOf(h)] = nh; return `${nm} is now a ${d.cls}: Life set to ${nh.max}, traits cleared`; }
+ if('rname' in d){ const was = h.name; let n = genName(h.cls); for(let i=0;i<5 && n===was;i++) n = genName(h.cls); h.name = n; return `Named ${n}`; }
  if('prm' in d){ delete PORT[h.id]; savePort(); render(); note(`${nm}: portrait removed`); return; }
  if('rbd' in d){ const k = h.id+':r'; openBD.has(k) ? openBD.delete(k) : openBD.add(k); return null; }
  if(d.fx){ const k = d.fx; if(k==='chant'){ S.enc.chant = S.enc.chant===h.id ? '' : h.id; return S.enc.chant ? `${nm}: Chant of Valor, all allies +1 Attack` : 'Chant of Valor ended'; }
