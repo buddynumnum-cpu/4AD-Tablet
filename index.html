@@ -2515,62 +2515,71 @@ const EVWANDER = r => r<=3 ? 'v' : r===4 ? 'm' : r===5 ? 'w' : 'b';
 
 function xs(){ S.ex = S.ex || {tiles:[], cur:-1}; return S.ex; }
 function xtile(){ const X = xs(); return X.tiles[X.cur] || null; }
-/* stepper for entering a roll */
+/* short names for each table's results: you roll in the book, then pick what you got */
+const TREAS_N = {d:['No treasure','Gold (d6)','Gold (2d6)','Scroll','Jewel','Treasure chest','Magic treasure'], c:['No treasure','Gold (d6)','Gold (2d6)','Prism','Gem','Gem or prism','Special item'], f:['No treasure','Gold (d6)','Food rations or a mushroom','Bark or a mushroom','Gem or 2 mushrooms','Gem or 3 mushrooms','Magic or rare item']};
+const MAGIC_N = {d:MAGIC.d.r, c:['Small gemstone','Glittering Crystal','Map Fragment','Dead adventurer',"Miners' Ointment","Miners' Amulet"], f:['Gemstone or leafsteel armor',"Xicthul's Cap",'Red Death','Dead adventurer','Mushroom basket','Morel Crusher']};
+const TRAPS_N = {d:['Dart','Poison gas','Trapdoor','Bear trap','Spears','Falling stone'], c:['Falling stalactite','Rockslide','Hidden pit','Swinging log','Toxic spores','Rolling boulder'], f:['Sleep spores','Spore cloud','Slime patch','Mycelium snare','Shrieking mushroom','Cordyceps']};
+const EVENTS_N = {d:['Ghost','Wandering Monsters','Lady in White','Trap','Wandering healer','Wandering alchemist'], c:['Cave goblin scout','Cavemen want food','Morlock spy','Trap','Gem (with a dwarf)','Dwarf miner'], f:['Halfling scout','Cavemen want mushrooms','Spore cloud','Trap','Mushroom monk’s warning','Merchant']};
+const FEAT_N = {d:['Fountain','Blessed shrine','Armory','Cursed altar','Statue','Puzzle box'], c:['Stalactites','Stalagmites','Boulders','Echo','Water pool']};
+const CONTENT_N = [['treasure','Treasure'],['traptreasure','Treasure with a trap'],['events','Special event'],['feature','Empty + special feature'],['v','Vermin'],['m','Minions'],['w','Weird monster'],['b','Boss'],['dragon','Dragon’s lair'],['search','Empty'],['search9','Empty (or 2 Clues for a secret passage)']];
+/* a dropdown: you look the roll up in the book and choose what it says */
+function xsel(key, v, lab, opts, ph='What did you get?'){ return `<div class="xroll"><span class="lbl">${lab}</span><select data-xsel="${key}" aria-label="${esc(lab)}"><option value="">${ph}</option>${opts.map(([val,l])=>`<option value="${esc(String(val))}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select></div>`; }
+const nopts = arr => arr.map((l,i)=>[i+1, l]);
+/* a − [number] + box, for amounts you add up yourself */
 function xroll(key, v, lab, min=1, max=6){ return `<div class="xroll"><span class="lbl">${lab}</span><span class="stepper"><button data-xd="${key}" data-d="-1" data-min="${min}" data-max="${max}" aria-label="Lower">${ico('minus')}</button><input data-xin="${key}" inputmode="numeric" value="${v===undefined||v===null?'':v}" placeholder="?" aria-label="${esc(lab)}"><button data-xd="${key}" data-d="1" data-min="${min}" data-max="${max}" aria-label="Higher">${ico('plus')}</button></span></div>`; }
 const heroOpts = () => S.heroes.map(h=>`<option value="${h.id}">${esc(who(h))}</option>`).join('');
 function xgive(item, key){ const tt = xtile(), done = tt && tt.r[key+'gi']; if(done) return `<div class="xres">${esc(item)} given to ${esc(done)}.</div>`; return `<div class="row xgive"><select data-xgive="${esc(item)}" data-xk="${key}" aria-label="Who takes ${esc(item)}"><option value="">Give ${esc(item)} to…</option>${heroOpts()}</select></div>`; }
-function xgold(dice, key, t){ const v = t.r[key+'g']; return `<div class="xstep">${xroll(key+'g', v, `Roll ${dice} for the gold, then type the total`, 1, 999)}${v && t.r[key+'gd'] ? `<div class="xres">${v}gp given to ${esc(t.r[key+'gd'])}.</div>` : v ? `<div class="row xgive"><select data-xgold="${key}" aria-label="Who takes the gold"><option value="">Give ${v}gp to…</option>${heroOpts()}<option value="__split">Split it evenly</option></select></div>` : ''}</div>`; }
+function xgold(dice, key, t){ const v = t.r[key+'g']; return `<div class="xstep">${xroll(key+'g', v, `Roll ${dice} and type the total gold`, 1, 999)}${v && t.r[key+'gd'] ? `<div class="xres">${v}gp given to ${esc(t.r[key+'gd'])}.</div>` : v ? `<div class="row xgive"><select data-xgold="${key}" aria-label="Who takes the gold"><option value="">Give ${v}gp to…</option>${heroOpts()}<option value="__split">Split it evenly</option></select></div>` : ''}</div>`; }
 function xfoe(t, type, note){ const done = t.fought && t.fought[type];
- return `<div class="xstep"><div class="say">${note||''} Roll d6 on the ${TNAME[type]} table ${ref(TBL[envNow()][type], 'p.'+TBL[envNow()][type])} and pick it in the Fight tab.</div>
+ return `<div class="xstep"><div class="say">${note||''} Roll on the ${TNAME[type]} table ${ref(TBL[envNow()][type], 'p.'+TBL[envNow()][type])}, then pick the monster in the Fight tab.</div>
   <div class="row"><button class="btn solid" data-xfoe="${type}">${done?'Add another':'Fight: add'} ${TNAME[type]} →</button>${done?'<span class="lbl">added</span>':''}</div></div>`; }
-function xtreasure(t, key, mod){ const e = XENV(), r = t.r[key];
- let o = `<div class="xstep"><h4>Treasure ${ref(e==='d'?157:157,'p.157')}</h4>${xroll(key, r, `Roll d6${mod?` ${mod>0?'+':''}${mod}`:''} on the Treasure Table`, -2, 9)}`;
- if(r!==undefined && r!==null && r!==''){ const k = Math.max(0, Math.min(6, +r));
+function xtreasure(t, key){ const e = XENV(), r = t.r[key];
+ let o = `<div class="xstep"><h4>Treasure ${ref(157,'p.157')}</h4>${xsel(key, r, 'Roll d6 (plus any modifiers) on the Treasure Table', TREAS_N[e].map((l,i)=>[i,l]))}`;
+ if(r!==undefined && r!==null && r!==''){ const k = +r;
   o += `<div class="xres">${esc(TREAS[e][k])}</div>`;
   if(TREAS_GOLD[k] && !(e==='f' && k===2)) o += xgold(TREAS_GOLD[k], key, t);
-  if(e==='f' && k===2) o += xgold('2d6 (rations: give them by hand)', key, t);
   if(TREAS_ITEM[e][k]) o += xgive(TREAS_ITEM[e][k], key);
-  if(k===6){ const M = MAGIC[e]; o += `<h4>${M.t} ${ref(M.p,'p.'+M.p)}</h4>${xroll(key+'m', t.r[key+'m'], 'Roll d6', 1, 6)}`;
-   const m = t.r[key+'m']; if(m){ const nm = M.r[m-1]; o += `<div class="xres">${esc(nm)}</div>`; const it = (MAGIC_ITEM[e]||{})[m] || (ITEMS[nm] ? nm : ''); if(it) o += xgive(it, key+'m'); } }
+  if(k===6){ const M = MAGIC[e]; o += `<h4>${M.t} ${ref(M.p,'p.'+M.p)}</h4>${xsel(key+'m', t.r[key+'m'], 'Roll d6', nopts(MAGIC_N[e]))}`;
+   const m = +t.r[key+'m']; if(m){ const nm = M.r[m-1]; if(nm.length>30) o += `<div class="xres">${esc(nm)}</div>`; const it = (MAGIC_ITEM[e]||{})[m] || (ITEMS[nm] ? nm : ''); if(it) o += xgive(it, key+'m'); } }
  }
  return o + '</div>'; }
-function xtrap(t, key){ const e = XENV(), T = TRAPS[e], r = t.r[key];
- return `<div class="xstep"><h4>Trap ${ref(T.p,'p.'+T.p)}</h4><div class="say">A rogue in position 1 or 2 may try to disarm it first: Save vs the trap’s L, adding +L.</div>${xroll(key, r, 'Roll d6 on the Traps Table')}${r?`<div class="xres">${esc(T.r[r-1])}</div>`:''}</div>`; }
+function xtrap(t, key){ const e = XENV(), T = TRAPS[e], r = +t.r[key];
+ return `<div class="xstep"><h4>Trap ${ref(T.p,'p.'+T.p)}</h4><div class="say">A rogue in position 1 or 2 may try to disarm it first: Save vs the trap’s L, adding +L.</div>${xsel(key, t.r[key], 'Roll d6 on the Traps Table', nopts(TRAPS_N[e]))}${r?`<div class="xres">${esc(T.r[r-1])}</div>`:''}</div>`; }
 function xsearch(t, key){ const e = XENV(), corr = t.kind==='corr', r = t.r[key];
- let o = `<div class="xstep"><h4>Search ${ref(e==='d'?107:113, e==='d'?'p.107':'p.113')}</h4><div class="say">Once per tile.${corr?' In a corridor, take 1 off the roll (the app does it).':''} A halfling may spend 1 Luck to reroll.</div>${xroll(key, r, 'Roll d6', 1, 6)}`;
- if(r){ const tot = +r - (corr?1:0), [kind, txt] = SEARCH[e](tot);
-  o += `<div class="xres">${corr?`${r} − 1 = ${tot}: `:''}${esc(txt)}</div>`;
-  if(kind==='wander') o += xwander(t, key+'w');
-  if(kind==='found' && e==='d') o += `<div class="row xopts">${[['hidden','Hidden treasure'],['door','Secret door'],['passage','Secret passage'],['clue','1 Clue']].map(([v,l])=>`<button class="btn${t.r[key+'p']===v?' solid':''}" data-xpick="${key}" data-v="${v}" ${t.r[key+'p']&&t.r[key+'p']!==v?'disabled':''}>${l}</button>`).join('')}</div>${xfound(t, key)}`;
-  if(kind==='found' && e!=='d') o += `<div class="row xopts"><button class="btn${t.r[key+'p']==='clue'?' solid':''}" data-xpick="${key}" data-v="clue" ${t.r[key+'p']==='clue'?'disabled':''}>1 Clue</button></div>${xfound(t, key)}`;
- }
+ let o = `<div class="xstep"><h4>Search ${ref(e==='d'?107:113, e==='d'?'p.107':'p.113')}</h4><div class="say">Optional, once per tile.${corr?' <b>In a corridor, take 1 off your roll.</b>':''} A halfling may spend 1 Luck to reroll.</div>${xsel(key, r, 'Roll d6 on the Search Table', [['wander','Wandering Monsters'],['none','Nothing'],['found','Found something']], 'What did you get?')}`;
+ if(r==='wander') o += xwander(t, key+'w');
+ if(r==='none') o += `<div class="xres">Really empty.</div>`;
+ if(r==='found' && e==='d') o += `<div class="row xopts">${[['hidden','Hidden treasure'],['door','Secret door'],['passage','Secret passage'],['clue','1 Clue']].map(([v,l])=>`<button class="btn${t.r[key+'p']===v?' solid':''}" data-xpick="${key}" data-v="${v}" ${t.r[key+'p']&&t.r[key+'p']!==v?'disabled':''}>${l}</button>`).join('')}</div>${xfound(t, key)}`;
+ if(r==='found' && e!=='d') o += `<div class="xres">${e==='c' ? 'Choose: 1 Clue, or Listen (roll the next tile’s contents before you enter it).' : 'Choose: 1 Clue, or 1 roll on the Rare Mushroom Table (p.159).'}</div><div class="row xopts"><button class="btn${t.r[key+'p']==='clue'?' solid':''}" data-xpick="${key}" data-v="clue" ${t.r[key+'p']?'disabled':''}>1 Clue</button></div>${xfound(t, key)}`;
  return o + '</div>'; }
 function xfound(t, key){ const v = t.r[key+'p'];
  if(v==='clue') return `<div class="xres">+1 Clue (now ${S.p.clues}). With 3 Clues you can reveal a Secret ${ref(122,'p.122')}.</div>`;
  if(v==='door') return `<div class="xres">Secret door: draw a door and roll a new tile behind it. Peek at its contents first; treasure there is doubled, and foes are surprised (−1 L on the first turn). Roll d6: on a 6 it’s a safe way out. ${ref(107,'p.107')}</div>`;
- if(v==='passage') return `<div class="xres">Secret passage to another environment of your choice (dungeon, caverns, fungal grottoes). Change the environment above if you take it. ${ref(107,'p.107')}</div>`;
+ if(v==='passage') return `<div class="xres">Secret passage to another environment of your choice. Change the environment above if you take it. ${ref(107,'p.107')}</div>`;
  if(v==='hidden'){ const c = t.r[key+'c'];
-  return `<div class="xstep"><h4>Hidden treasure ${ref(108,'p.108')}</h4><div class="say">It holds (2d6+HCL) × (2d6+HCL) gp. First roll for the complication.</div>${xroll(key+'c', c, 'Complication: roll d6')}${c?`<div class="xres">${c<=2?'An alarm goes off: Wandering Monsters!':c<=5?'A trap guards it: a rogue may disarm it (Save vs HCL+1); otherwise a random hero Saves vs HCL+1 or loses 1 Life (2 on a roll of 1).':'A ghost guards it: a cleric may banish it (Save vs HCL); otherwise everyone loses 1 Life.'}</div>${c<=2?xwander(t,key+'cw'):''}${xgold(`(2d6+${hclNow()}) × (2d6+${hclNow()})`, key+'h', t)}`:''}</div>`; }
+  return `<div class="xstep"><h4>Hidden treasure ${ref(108,'p.108')}</h4><div class="say">First roll for the complication. The treasure is (2d6+HCL) × (2d6+HCL) gp.</div>${xsel(key+'c', c, 'Roll d6 on the Complication Table', [['alarm','Alarm'],['trap','Trap'],['ghost','Ghost']])}${c?`<div class="xres">${c==='alarm'?'An alarm goes off: Wandering Monsters!':c==='trap'?'A trap guards it: a rogue may disarm it (Save vs HCL+1); otherwise a random hero Saves vs HCL+1 or loses 1 Life (2 on a roll of 1).':'A ghost guards it: a cleric may banish it (Save vs HCL); otherwise everyone loses 1 Life.'}</div>${c==='alarm'?xwander(t,key+'cw'):''}${xgold(`(2d6+${hclNow()}) × (2d6+${hclNow()})`, key+'h', t)}`:''}</div>`; }
  return ''; }
+const WOPTS = [['v','Vermin'],['m','Minions'],['w','Weird monster'],['b','Boss']];
 function xwander(t, key){ const r = t.r[key];
- return `<div class="xstep"><h4>Wandering Monsters ${ref(107,'p.107')}</h4><div class="say">They attack first. In a corridor they hit the 2 heroes at the back.</div>${xroll(key, r, 'Roll d6 for which table')}${r?xfoe(t, WANDER(+r), 'They sneak up on you.'):''}</div>`; }
-function xcontent(t){ const e = XENV(), c = t.r.c; if(!c) return '';
- const key = TC[c][t.kind==='corr'?1:0], txt = typeof TCTXT[key]==='object' ? TCTXT[key][e] : TCTXT[key];
+ return `<div class="xstep"><h4>Wandering Monsters ${ref(107,'p.107')}</h4><div class="say">They attack first. In a corridor they hit the 2 heroes at the back.</div>${xsel(key, r, 'Roll d6 on the Wandering Monsters Table', WOPTS)}${r?xfoe(t, r, 'They sneak up on you.'):''}</div>`; }
+function xcontent(t){ const e = XENV(); if(/^\d+$/.test(String(t.r.c||''))) t.r.c = TC[t.r.c][t.kind==='corr'?1:0]; const key = t.r.c; if(!key) return '';
+ const txt = typeof TCTXT[key]==='object' ? TCTXT[key][e] : TCTXT[key];
  let o = `<div class="xres big">${esc(txt)}</div>`;
  if(key==='treasure') o += xtreasure(t, 't');
  if(key==='traptreasure') o += xtrap(t, 'tr') + xtreasure(t, 't');
- if(key==='events'){ const E = EVENTS[e], r = t.r.ev;
-  o += `<div class="xstep"><h4>Special Event ${ref(E.p,'p.'+E.p)}</h4>${xroll('ev', r, 'Roll d6')}${r?`<div class="xres">${esc(E.r[r-1])}</div>`:''}`;
-  if(r==2 && e==='d'){ const w = t.r.evw; o += xroll('evw', w, 'Roll d6 for which table') + (w ? xfoe(t, EVWANDER(+w), 'Wandering Monsters.') : ''); }
-  if(r==4) o += xtrap(t, 'tr') + (e==='f' ? xtreasure(t, 't') : '');
+ if(key==='events'){ const E = EVENTS[e], r = +t.r.ev;
+  o += `<div class="xstep"><h4>Special Event ${ref(E.p,'p.'+E.p)}</h4>${xsel('ev', t.r.ev, 'Roll d6', nopts(EVENTS_N[e]))}${r?`<div class="xres">${esc(E.r[r-1])}</div>`:''}`;
+  if(r===2 && e==='d'){ const w = t.r.evw; o += xsel('evw', w, 'Roll d6: which table?', WOPTS) + (w ? xfoe(t, w, 'Wandering Monsters.') : ''); }
+  if(r===4) o += xtrap(t, 'tr') + (e==='f' ? xtreasure(t, 't') : '');
   o += '</div>'; }
- if(key==='feature'){ if(e!=='f'){ const F = FEAT[e], r = t.r.ft; o += `<div class="xstep"><h4>Special Feature ${ref(F.p,'p.'+F.p)}</h4>${xroll('ft', r, 'Roll d6')}${r?`<div class="xres">${esc(F.r[r-1])}</div>`:''}${e==='d'&&r==6&&t.r.pz?'':''}</div>`; }
+ if(key==='feature'){ if(e!=='f'){ const F = FEAT[e], r = +t.r.ft; o += `<div class="xstep"><h4>Special Feature ${ref(F.p,'p.'+F.p)}</h4>${xsel('ft', t.r.ft, 'Roll d6', nopts(FEAT_N[e]))}${r?`<div class="xres">${esc(F.r[r-1])}</div>`:''}</div>`; }
   else o += `<div class="xres">Secret passage: you may move to the dungeon or caverns. ${ref(107,'p.107')}</div>`;
   o += xsearch(t, 's'); }
- if(key==='search' || key==='search9'){ if(key==='search9') o += `<div class="row"><button class="btn" data-xclue2 ${S.p.clues<2?'disabled':''}>Spend 2 Clues: Secret Passage</button><span class="lbl">${S.p.clues} Clues</span></div>`; o += xsearch(t, 's'); }
- if('vmwb'.includes(key) && key.length===1) o += xfoe(t, key, key==='w'||key==='b' ? 'A Major Foe: the Final Boss check is on its card.' : '');
- if(key==='dragon') o += xfoe(t, 'b', 'Young Dragon in a dungeon, Cave Dragon in caverns, Fungal Dragon in the grottoes. Pick it in the Fight tab.');
+ if(key==='search' || key==='search9'){ if(key==='search9') o += `<div class="row"><button class="btn" data-xclue2 ${S.p.clues<2||t.r.pass?'disabled':''}>${t.r.pass?'Secret passage found':'Spend 2 Clues: secret passage'}</button><span class="lbl">${S.p.clues} Clues</span></div>`; o += xsearch(t, 's'); }
+ if(['v','m','w','b'].includes(key)) o += xfoe(t, key, key==='w'||key==='b' ? 'A Major Foe: the Final Boss check is on its card.' : '');
+ if(key==='dragon') o += xfoe(t, 'b', 'Young Dragon in a dungeon, Cave Dragon in caverns, Fungal Dragon in the grottoes.');
  return o; }
+const CLAB = Object.fromEntries(CONTENT_N);
 function exploreHTML(){
  const X = xs(), t = xtile(), envs = [['d','Dungeon'],['c','Caverns'],['f','Fungal Grottoes'],['x','Fiendish Foes']], ev = envNow();
  let body = '';
@@ -2578,18 +2587,18 @@ function exploreHTML(){
  else if(t.start) body = `<div class="xcard"><h3>Starting tile</h3><div class="say">No contents roll here. Pick an exit and tap <b>New tile</b>.</div></div>`;
  else body = `<div class="xcard">
   <div class="row xhd"><h3>Tile ${X.cur}</h3><label class="clsf"><span class="lbl">This tile is a</span><select data-xkind aria-label="Room or corridor"><option value="room"${t.kind==='room'?' selected':''}>Room</option><option value="corr"${t.kind==='corr'?' selected':''}>Corridor (marked C)</option></select></label></div>
-  ${xroll('sh', t.r.sh, 'Shape: roll d66 and draw it', 11, 66)}<div class="say">Shapes ${ref(149,'p.149–151')}. One square wide is a corridor.</div>
-  ${xroll('c', t.r.c, 'Contents: roll 2d6', 2, 12)}<div class="say">Tile Content Table ${ref(152,'p.152')}</div>
+  <div class="say">Roll d66 for its shape and draw it ${ref(149,'p.149–151')}. Tiles marked C are corridors.</div>
+  ${xsel('c', t.r.c, `Roll 2d6 on the Tile Content Table: what’s in this ${t.kind==='corr'?'corridor':'room'}?`, CONTENT_N, 'Look it up…')}<div class="say">Tile Content Table ${ref(152,'p.152')}. Rooms and corridors read different columns.</div>
   ${xcontent(t)}
  </div>`;
- const log = X.tiles.map((x,i)=>{ if(x.start) return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>Start</b></button>`; const c = x.r.c, key = c ? TC[c][x.kind==='corr'?1:0] : '';
-  const lab = !c ? 'not rolled' : {treasure:'Treasure',traptreasure:'Trap + treasure',events:'Event',search:'Empty',feature:'Feature',v:'Vermin',m:'Minions',search9:'Empty',w:'Weird',b:'Boss',dragon:'Dragon',empty:'Empty'}[key];
-  return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>${i}</b> ${x.kind==='corr'?'C':'R'}${x.r.sh?' '+x.r.sh:''} · ${lab}${x.r.s?' · S':''}</button>`; }).join('');
+ const log = X.tiles.map((x,i)=>{ if(x.start) return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>Start</b></button>`;
+  const lab = x.r.c ? CLAB[x.r.c] || x.r.c : 'not rolled';
+  return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>${i}</b> ${x.kind==='corr'?'C':'R'} · ${esc(lab)}${x.r.s?' · S':''}</button>`; }).join('');
  return `<div class="explore">
   <div class="encline"><h2>Explore</h2><select data-encenv aria-label="Environment">${envs.map(([k,l])=>`<option value="${k}"${k===ev?' selected':''}>${l}</option>`).join('')}</select></div>
   ${ev==='x'?'<p class="hint">Fiendish Foes use the dungeon tables here; foes come from the Fiendish Foes tables.</p>':''}
   <div class="row xtop"><button class="btn solid" data-xnew="1" ${X.tiles.length?'':'hidden'}>New tile</button><button class="btn" data-xback>Going back through a tile…</button>${X.tiles.length?'<span class="grow"></span><button class="btn sm redp" data-xclear>Clear map log</button>':''}</div>
-  ${X.back!==undefined ? `<div class="xcard"><h3>Backtracking ${ref(104,'p.104')}</h3><div class="say">Each time you go back through a tile you’ve visited, roll d6. On a 1, Wandering Monsters attack.</div>${xroll('bk', X.back, 'Roll d6')}${X.back==1 ? xwander({r:X.br||{}, fought:{}, kind:'room'}, 'bw') : X.back ? '<div class="xres">Safe. Keep going.</div>' : ''}<div class="row"><button class="btn sm" data-xbackx>Done</button></div></div>` : ''}
+  ${X.back!==undefined ? `<div class="xcard"><h3>Backtracking ${ref(104,'p.104')}</h3><div class="say">Each time you go back through a tile you’ve visited, roll d6. On a 1, Wandering Monsters attack.</div>${xsel('bk', X.back, 'Roll d6', [['safe','Safe (2–6)'],['wander','Wandering Monsters (1)']])}${X.back==='wander' ? xwander({r:X.br||{}, fought:{}, kind:'room'}, 'bw') : X.back==='safe' ? '<div class="xres">Safe. Keep going.</div>' : ''}<div class="row"><button class="btn sm" data-xbackx>Done</button></div></div>` : ''}
   ${body}
   ${X.tiles.length ? `<h3 class="xlogh">Tiles this adventure</h3><div class="xlogs">${log}</div>` : ''}
  </div>`;
@@ -2601,13 +2610,12 @@ function exploreClick(d){
  if('xback' in d){ X.back = null; X.br = {}; return null; }
  if('xbackx' in d){ X.back = undefined; return null; }
  if('xclear' in d){ X.tiles = []; X.cur = -1; X.back = undefined; return 'Cleared the map log'; }
- if(d.xd){ const k = d.xd, min = +d.min, max = +d.max, tgt = k==='bk' ? null : t;
-  const cur = k==='bk' ? X.back : (k.startsWith('bw') ? (X.br||{})[k] : t && t.r[k]);
-  let v = (cur===undefined||cur===null||cur==='') ? (+d.d>0 ? min : max) : clamp(+cur + +d.d, min, max);
-  xset(k, v); return `${k==='c'?'Contents':k==='sh'?'Shape':'Roll'}: ${v}`; }
+ if(d.xd){ const k = d.xd, min = +d.min, max = +d.max, cur = t && t.r[k];
+  const v = (cur===undefined||cur===null||cur==='') ? (+d.d>0 ? min : max) : clamp(+cur + +d.d, min, max);
+  xset(k, v); return `Gold: ${v}`; }
  if(d.xfoe && t){ t.fought = t.fought || {}; t.fought[d.xfoe] = true; return 'xfoe'; }
  if(d.xpick && t){ if(t.r[d.xpick+'p']) return undefined; t.r[d.xpick+'p'] = d.v; if(d.v==='clue'){ S.p.clues = (S.p.clues||0) + 1; } return d.v==='clue' ? `+1 Clue (${S.p.clues})` : `Found: ${d.v}`; }
- if('xclue2' in d && t){ if(S.p.clues>=2){ S.p.clues -= 2; t.r.pass = true; return 'Spent 2 Clues: Secret Passage'; } return undefined; }
+ if('xclue2' in d && t){ if(S.p.clues>=2 && !t.r.pass){ S.p.clues -= 2; t.r.pass = true; return 'Spent 2 Clues: Secret Passage'; } return undefined; }
  return undefined;
 }
 function xset(k, v){ const X = xs(), t = xtile();
@@ -3171,6 +3179,7 @@ party.addEventListener('change', e=>{
  if(d.housesel){ handle(t, {house:d.housesel, v:t.value}, null); return; }
  if('hcol' in d && h){ h.color = t.value; render(); commit(`${who(h)}: ${t.value}`); return; }
  if(d.ival!==undefined && h){ const gg = h.gear[+d.ival]; if(!gg) return; const v = parseInt(t.value,10); gg.v = v>0 ? v : 0; render(); commit(`${gg.n}: worth ${gg.v}gp`); return; }
+ if(d.xsel!==undefined){ xset(d.xsel, t.value); render(); commit(t.value ? `${t.selectedOptions[0].text}` : 'Cleared'); return; }
  if(d.xin!==undefined){ const v = parseInt(t.value,10); xset(d.xin, isNaN(v) ? '' : v); render(); commit(`Roll: ${isNaN(v)?'cleared':v}`); return; }
  if('xkind' in d){ const tt = xtile(); if(tt){ tt.kind = t.value; render(); commit(`Tile ${xs().cur}: ${t.value==='corr'?'corridor':'room'}`); } return; }
  if(d.xgive!==undefined && t.value){ const hh = byId(t.value), nm = d.xgive; if(hh){ const ng = addGear(hh, nm); autoEquip(hh, ng); const tt = xtile(); if(tt && d.xk) tt.r[d.xk+'gi'] = who(hh); render(); commit(`${nm} → ${who(hh)}`); } return; }
