@@ -2381,7 +2381,7 @@ function gHTML(g,j){
     <span class="grow"></span>
     <button class="btn solid sm" data-g="${j}" data-hitpad ${left<=0||g.fled?'disabled':''}>Attack…</button>
     <button class="btn sm" data-g="${j}" data-defpad ${left<=0||g.fled?'disabled':''}>Defend…</button></div>
-   <div class="say">Hit on ${effL(g)}+ · block on ${effL(g)+1}+ · every full ${effL(g)} is ${major?'1 damage':'1 kill'}. Or tap the cells.</div>
+   <div class="say"><b>Your attack</b> (die + bonus) needs ${effL(g)} or more; every ${effL(g)} in the total is ${major?'1 damage':'1 kill'}. <b>Your Defense roll</b> needs ${effL(g)+1} or more to avoid being hit. You can also tap the boxes to mark ${major?'damage':'kills'} yourself.</div>
    ${g.mon ? `<div class="say stl">${statLine(g)}</div><div class="say">${major?`L${g.L} · ${g.n} Life at party level ${hclNow()}. `:''}Special rules and Reactions: see the table.</div>` : ''}
    ${alert}`;
  }
