@@ -2603,7 +2603,7 @@ function handle(b, d, h){
  if(d.cx){ const C = ctxNow(); S.enc.ctx = S.enc.ctx || {}; S.enc.ctx[d.cx] = !C[d.cx]; return `This fight: ${CTX.find(x=>x[0]===d.cx)[1]} ${S.enc.ctx[d.cx]?'on':'off'}`; }
  if('won' in d){
   let xp = 0; const minor = G.some(x=>x.t==='v'||x.t==='m'), msgs = [];
-  G.forEach(x=>{ if(isMajor(x) && x.hit>=x.n){ xp++; if(x.boss){ xp++; S.p.boss = true; } } });
+  G.forEach(x=>{ if(isMajor(x) && (x.hit>=x.n || x.fled)){ xp++; if(x.boss){ xp++; S.p.boss = true; } } });
   if(minor){ S.p.minor++; msgs.push('+1 Minor fight'); if(S.p.minor>=10){ S.p.minor = 0; xp++; msgs.push('10 Minor fights'); } }
   S.p.xp += xp; if(xp) msgs.push(`+${xp} XP roll${xp>1?'s':''}`);
   msgs.push(...resetCombat()); S.enc.g = []; S.enc.ctx = {}; openGrp.clear(); openCtx = false;
