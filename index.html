@@ -844,6 +844,10 @@ tr:first-child td{border-top:0}
  .hrow .cell svg{width:20px;height:20px}
  .hrow .lifen{font-size:19px!important}
 }
+/* Hero Life boxes are red */
+:root{--hp:#D7263D}
+:root[data-theme=night]{--hp:#FF4646}
+.cell.life.on{color:var(--hp)}
 
 </style>
 </head>
@@ -1213,9 +1217,9 @@ tr:first-child td{border-top:0}
   </div>
   <div class="opts" id="opts" hidden role="dialog" aria-label="Book options">
    <form class="orow" id="goform"><label for="go">Go to book page</label><span><input id="go" inputmode="numeric" placeholder="152" autocomplete="off"><button class="btn" type="submit">Open</button></span></form>
-   <div class="orow"><span>Page look</span><span class="seg" id="modes"><button data-mode="paper">Paper</button><button data-mode="ink">Ink</button><button data-mode="night">Night</button></span></div>
+   <div class="orow"><span>Page look</span><select id="modes" aria-label="Page look"><option value="paper">Paper</option><option value="ink">Ink</option><option value="night">Night</option></select></div>
    <div class="orow"><span>Zoom</span><span class="seg"><button id="zout2" aria-label="Zoom out">−</button><span class="zv" id="zv">100%</span><button id="zin2" aria-label="Zoom in">+</button></span></div>
-   <div class="orow"><span>Sheet</span><span class="seg" id="themes"><button data-th="day">Day</button><button data-th="night">Night</button></span></div>
+   <div class="orow"><span>Sheet</span><select id="themes" aria-label="Sheet"><option value="day">Day</option><option value="night">Night</option></select></div>
    <label class="orow click"><span>Change PDF</span><svg class="ic"><use href="#i-file"/></svg><input type="file" class="pdfin" id="file2" accept="application/pdf,.pdf"></label>
    <button class="orow click" data-fs type="button"><span class="fslabel">Full screen</span><svg class="ic"><use href="#i-full"/></svg></button>
    <p class="small" id="wakeinfo">Screen stays on while this is open.</p>
@@ -1340,17 +1344,17 @@ function applyTheme(){
  if(theme==='night') root.dataset.theme = 'night'; else delete root.dataset.theme;
  const meta = document.querySelector('meta[name=theme-color]'); if(meta) meta.content = theme==='night' ? '#0B0B0C' : '#F4F4F1';
  document.querySelectorAll('[data-theme-toggle]').forEach(b=>b.setAttribute('aria-label', theme==='night' ? 'Switch to day sheet' : 'Switch to night sheet'));
- document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.th===theme));
+ $('themes').value = theme;
 }
 function setTheme(t){ theme = t; store.set('theme51', t);
  if(t==='night' && mode==='paper') setMode('night'); else if(t==='day' && mode==='night') setMode('paper');
  applyTheme(); relook(); }
 let lookNow = '';
-function setMode(m){ mode = m; store.set('pmode', m); book.dataset.mode = m; document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode===m)); relook(); }
+function setMode(m){ mode = m; store.set('pmode', m); book.dataset.mode = m; $('modes').value = m; relook(); }
 function relook(){ const l = look(); if(l===lookNow) return; lookNow = l; if(typeof pdf!=='undefined' && pdf){ dropCache(); show(page, 0); } }
 document.addEventListener('click', e=>{ if(e.target.closest('[data-theme-toggle]')) setTheme(theme==='night' ? 'day' : 'night'); });
-$('themes').addEventListener('click', e=>{ const b = e.target.closest('button'); if(b) setTheme(b.dataset.th); });
-$('modes').addEventListener('click', e=>{ const b = e.target.closest('button'); if(b) setMode(b.dataset.mode); });
+$('themes').addEventListener('change', e=>setTheme(e.target.value));
+$('modes').addEventListener('change', e=>setMode(e.target.value));
 applyTheme(); setMode(mode); lookNow = look();
 
 /* ---------- rendering with a small canvas cache ---------- */
@@ -2263,8 +2267,7 @@ function gHTML(g,j){
   void list;
   body = `<div class="say">Pick which ${major?'monster':'foes'} you rolled from the list above. ${ref(pg, `${TNAME[g.t]} table p.${pg}`)}</div>`;
  } else {
-  const countAsk = !major && !g.counted ? `<div class="cntask"><div class="say">How many? Roll <b class="mono">${esc(g.dice||'the dice')}</b>, then tap the number (or use − / + below).</div>
-   <div class="numpad" role="group" aria-label="Number of foes">${Array.from({length:18},(_,k)=>`<button data-g="${j}" data-cnt="${k+1}">${k+1}</button>`).join('')}</div></div>` : '';
+  const countAsk = !major && !g.counted ? `<div class="alert cntask">How many? Roll <b class="mono">${esc(g.dice||'the dice')}</b>, then set the number with <b>− / +</b> below.</div>` : '';
   let marks = ''; for(let k=1;k<=g.n;k++){ const dmg = k<=g.hit, fr = k>lo && k<=hi;
    marks += major ? `<button class="cell foe maj${dmg?'':' on'}${fr?' fresh':''}" data-g="${j}" data-hit="${k}" aria-label="${k} damage">${CELL}</button>`
                   : `<button class="cell foe${dmg?' kill':''}${fr?' fresh':''}" data-g="${j}" data-hit="${k}" aria-label="${k} slain">${CELLX}</button>`; }
@@ -2277,7 +2280,6 @@ function gHTML(g,j){
   body = `${countAsk}<div class="cells marks" role="group" aria-label="${major?'Damage':'Slain'}">${marks}</div>
    <div class="gline"><span class="cnt">${major?`Life ${left}/${g.n}`:`${left} of ${g.n} left`}</span>
     <span class="lvctl"><button data-g="${j}" data-gn="-1" aria-label="${major?'Lower Life':'One fewer'}">${ico('minus')}</button><button data-g="${j}" data-gn="1" aria-label="${major?'Raise Life':'One more'}">${ico('plus')}</button></span>
-    ${!major&&g.counted?`<button class="btn sm" data-g="${j}" data-recount>Recount</button>`:''}
     <span class="grow"></span>
     <button class="btn solid sm" data-g="${j}" data-hitpad ${left<=0||g.fled?'disabled':''}>Attack…</button>
     <button class="btn sm" data-g="${j}" data-defpad ${left<=0||g.fled?'disabled':''}>Defend…</button></div>
@@ -2485,7 +2487,7 @@ function abilHTML(h){
    const cur = h.traits[k] || '', x = traitInfo(h.cls, cur);
    const used = (h.tUsed||{})[cur]||0, tot = traitUses(h, cur);
    let d=''; for(let m=1;m<=tot;m++) d+=`<button class="cell blue${m>used?' on':''}" data-hid="${id}" data-tu="${esc(cur)}" data-k="${m}" aria-label="Use ${esc(cur)}">${CELL}</button>`;
-   if(!cur){ tr += `<div class="abrow"><b>${T.two?`Trait ${k+1}`:'Trait'}: pick or roll one</b><div class="trpick">${T.t.map(([nm],q)=>`<button data-hid="${id}" data-trp="${k}" data-v="${esc(nm)}">${q+1} · ${esc(nm)}</button>`).join('')}</div></div>`; continue; }
+   if(!cur){ tr += `<div class="abrow"><label class="row"><b>${T.two?`Trait ${k+1}`:'Trait'}</b><select data-hid="${id}" data-trsel="${k}" aria-label="Choose a trait"><option value="">Pick or roll one…</option>${T.t.map(([nm],q)=>`<option value="${esc(nm)}">${q+1} · ${esc(nm)}</option>`).join('')}</select></label></div>`; continue; }
    tr += `<div class="abrow"><div class="row"><b>${esc(cur)}</b>${tot?`<div class="cells">${d}</div>`:''}<span class="grow"></span><button class="btn sm" data-hid="${id}" data-trp="${k}" data-v="">Change</button></div>${x?`<span class="abt">${esc(x[2])}${x[1]==='combat'?' <em>Once per combat.</em>':x[1]==='adv'?' <em>Once per adventure.</em>':''}</span>`:''}</div>`;
   }
  }
@@ -2563,13 +2565,13 @@ function tallyHTML(){
   <div class="trow"><span class="tl">Clues<small>${P.clues}/3 · 3 = a Secret</small></span><span class="row">${tallyCells('clues', P.clues, 3, 'Clues')}${P.clues>=3?'<button class="btn sm solid" data-secret>Reveal a Secret</button>':''}${ref(109,'p.109')}${ref(122,'p.122')}</span></div>
   <div class="trow"><span class="tl">Rest<small>once per adventure</small></span><span class="row"><button class="btn sm${P.rest?' solid':''}" data-pt="rest" aria-pressed="${!!P.rest}">${P.rest?'Rest used':'Rest not used'}</button>${ref(114,'p.114')}</span></div>
   <div class="trow"><span class="tl">Final Boss</span><span class="row"><button class="btn sm${P.boss?' solid':''}" data-pt="boss" aria-pressed="${!!P.boss}">${P.boss?'Slain':'Not slain yet'}</button></span></div>
-  <div class="trow"><span class="tl">Light carried by</span><span class="row">${S.heroes.map(h=>`<button class="btn sm${P.light===h.id?' solid':''}" data-light="${h.id}" aria-pressed="${P.light===h.id}">${esc(who(h))}</button>`).join('')}${ref(110,'p.110')}</span></div>
+  <div class="trow"><span class="tl">Light carried by</span><span class="row"><select data-lightsel aria-label="Who carries the light"><option value="">Nobody</option>${S.heroes.map(h=>`<option value="${h.id}"${P.light===h.id?' selected':''}>${esc(who(h))}</option>`).join('')}</select>${ref(110,'p.110')}</span></div>
   <div class="trow"><span class="tl">Party gold<small>${gold}gp in all</small></span><span class="row"><input id="loot" inputmode="numeric" placeholder="Treasure found (gp)" aria-label="Treasure found in gp" style="width:180px"><button class="btn sm" data-split>Split among the living</button></span></div>
   <h2 class="tallyh">Between adventures</h2>
   <div class="row"><button class="btn" data-refill>Refill all uses</button><button class="btn" data-healall>Heal everyone</button><button class="btn" data-newadv>Clear adventure tallies</button></div>
   <h2 class="tallyh">House rules</h2>
   <div class="trow" style="display:block"><span class="tl">Elf and halfling Stealth<small>The book disagrees with itself: the class pages say Elf +1, Halfling +L; the p.78 summary says +½L for both.</small></span>
-   <div class="seg" role="group" aria-label="Elf and halfling Stealth" style="margin-top:8px">${[['class','Class pages'],['summary','p.78 summary']].map(([k,l])=>`<button data-house="stealth" data-v="${k}" aria-pressed="${(K.store.get('house',{}).stealth||'class')===k}">${l}</button>`).join('')}</div> ${ref(78,'p.78')}</div>
+   <select data-housesel="stealth" aria-label="Elf and halfling Stealth" style="margin-top:8px">${[['class','Class pages (Elf +1, Halfling +L)'],['summary','p.78 summary (+½L)']].map(([k,l])=>`<option value="${k}"${(K.store.get('house',{}).stealth||'class')===k?' selected':''}>${l}</option>`).join('')}</select> ${ref(78,'p.78')}</div>
   <h2 class="tallyh">Backup</h2>
   <p class="hint">Your party, portraits, pins and history live only in this browser on this device. Save a backup file now and then (it goes to your Downloads), or copy the backup and paste it somewhere safe. Your rulebook PDF isn't included: you'd just choose it again.</p>
   <div class="row">${DL||NATIVE?'<button class="btn solid" data-bksave>Save backup file</button>':''}<label class="btn bkload">Load backup file<input type="file" accept=".txt,.json,text/plain,application/json" data-bkfile class="vh" aria-label="Load a backup file"></label><button class="btn${DL||NATIVE?'':' solid'}" data-bkcopy>Copy backup</button><button class="btn" data-bkopen aria-expanded="${bkOpen}">Paste a backup…</button>${hasPrev()?'<button class="btn" data-bkprev>Undo last restore</button>':''}</div>
@@ -2691,7 +2693,7 @@ function handle(b, d, h){
  if('recount' in d){ g.counted = false; return null; }
  if(d.hit){ const k = +d.hit; g.hit = g.hit===k ? k-1 : k; return `${g.name||TNAME[g.t]}: ${isMajor(g)?`${g.n-g.hit}/${g.n} Life`:`${g.n-g.hit} of ${g.n} left`}`; }
  if(d.gl){ g.L = clamp(g.L + +d.gl, 1, 20); return `${g.name||TNAME[g.t]} L${g.L}`; }
- if(d.gn){ g.n = clamp(g.n + +d.gn, 1, 40); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
+ if(d.gn){ g.counted = true; g.n = clamp(g.n + +d.gn, 1, 40); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
  if(d.mor){ g.morale = d.mor; g.fled = d.mor==='fled'; return g.fled ? `${g.name||'They'} fled` : `${g.name||'They'} stay and fight`; }
  if('hitpad' in d){ openPad(j,'atk'); return undefined; }
  if('defpad' in d){ openPad(j,'def'); return undefined; }
@@ -2823,6 +2825,9 @@ party.addEventListener('change', e=>{
  if('portrait' in d && h && t.files && t.files[0]){ shrinkImage(t.files[0]).then(u=>{ const old = PORT[h.id]; PORT[h.id] = u;
    if(!savePort()){ if(old) PORT[h.id] = old; else delete PORT[h.id]; note('Not enough space on this device for that portrait'); return; }
    save(); render(); note(`${who(h)}: portrait saved`); }).catch(err=>note(err.message)); t.value = ''; return; }
+ if(d.trsel!==undefined && h){ const label = handle(t, {trp:d.trsel, v:t.value, hid:d.hid}, h); render(); if(label) commit(label); return; }
+ if('lightsel' in d){ S.p.light = t.value; render(); commit(t.value ? `${who(byId(t.value))} carries the light` : 'No light carried'); return; }
+ if(d.housesel){ handle(t, {house:d.housesel, v:t.value}, null); return; }
  if('clsel' in d && h){ const label = handle(t, {cls:t.value, hid:d.hid}, h); if(label){ render(); commit(label); } return; }
  if('encenv' in d){ K.setEnv(t.value); return; }
  if(d.g!==undefined){ const g = S.enc.g[+d.g]; if(!g) return;
