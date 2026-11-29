@@ -31,7 +31,7 @@
  --paper:#F4F4F1; --paper2:#E8E8E3; --ink:#0B0B0C; --ink2:#4B4B48; --lead:#8A8A85; --rule:#CFCFC8;
  --press:#DEDED8; --stage:#E2E2DC;
  --c-v:#3E8A16; --c-m:#C25A00; --c-w:#7440E0; --c-b:#D11F2A;
- --s-turn:#B38600; --s-combat:#D11F2A; --s-roll:#3E8A16; --s-build:#C25A00; --s-party:#7440E0; --s-marks:#0077B6;
+ --s-setup:#0F8A7A; --s-turn:#B38600; --s-combat:#D11F2A; --s-roll:#3E8A16; --s-build:#C25A00; --s-party:#7440E0; --s-marks:#0077B6;
  --hot:var(--ink); --on-hot:var(--paper);
  color-scheme:light;
 }
@@ -39,7 +39,7 @@
  --paper:#0B0B0C; --paper2:#151516; --ink:#F5F5F2; --ink2:#A3A39E; --lead:#68686A; --rule:#2A2A2C;
  --press:#1E1E20; --stage:#131314;
  --c-v:#7CC243; --c-m:#FF8A1F; --c-w:#A47BFF; --c-b:#FF4646;
- --s-turn:#FFD23F; --s-combat:#FF4646; --s-roll:#7CC243; --s-build:#FF8A1F; --s-party:#A47BFF; --s-marks:#3EC6FF;
+ --s-setup:#2EE6C9; --s-turn:#FFD23F; --s-combat:#FF4646; --s-roll:#7CC243; --s-build:#FF8A1F; --s-party:#A47BFF; --s-marks:#3EC6FF;
  color-scheme:dark;
 }
 :root{
@@ -51,7 +51,7 @@
  --skew:-12deg; --unskew:12deg;
  --split:42;
 }
-[data-sec=turn]{--sec:var(--s-turn)}[data-sec=combat]{--sec:var(--s-combat)}[data-sec=roll]{--sec:var(--s-roll)}
+[data-sec=setup]{--sec:var(--s-setup)}[data-sec=turn]{--sec:var(--s-turn)}[data-sec=combat]{--sec:var(--s-combat)}[data-sec=roll]{--sec:var(--s-roll)}
 [data-sec=build]{--sec:var(--s-build)}[data-sec=party]{--sec:var(--s-party)}[data-sec=marks]{--sec:var(--s-marks)}
 [data-cat=v]{--cat:var(--c-v)}[data-cat=m]{--cat:var(--c-m)}[data-cat=w]{--cat:var(--c-w)}[data-cat=b]{--cat:var(--c-b)}
 
@@ -865,6 +865,33 @@ tr:first-child td{border-top:0}
 .hgrip.on span,.hgrip:active span{background:var(--hot)}
 .fight>.hrows{border-top:0}
 .fight>.hrows.sized{max-height:none}
+.gidx{grid-template-columns:repeat(7,minmax(0,1fr))}
+.gidx a{padding:6px 4px;font-size:15px}
+
+/* hero accent colours (--hc set per hero) */
+.hcx{--hct:var(--hc)}
+:root:not([data-theme=night]) .hcx{--hct:color-mix(in srgb,var(--hc) 60%,#000)}
+.card.hcx{border-top:6px solid var(--hc);margin-top:6px}
+.card.hcx .hname{color:var(--hct)}
+.card.hcx .stat b{color:var(--hct)}
+.card.hcx .csh .lbl:first-child{color:var(--hct)}
+.card.hcx .lvctl{border-color:var(--hc)}
+.hcx .pnone{background:var(--hc)!important;color:#0B0B0C!important}
+.hcx .pbig.pnone{box-shadow:none}
+.htab.hcx b{color:var(--hct)}
+.htab.hcx[aria-pressed=true]::after{background:var(--hc)}
+.htab.hcx{box-shadow:inset 0 4px 0 var(--hc)}
+.hrow.hcx{box-shadow:inset 6px 0 0 var(--hc)}
+.hrow.hcx .hn b{color:var(--hct)}
+.buyer.hcx{border-left:6px solid var(--hc)}
+.buyer.hcx b{color:var(--hct)}
+.buyer.hcx[aria-pressed=true]{background:var(--hc);border-color:var(--hc)}
+.buyer.hcx[aria-pressed=true] b,.buyer.hcx[aria-pressed=true] span{color:#0B0B0C}
+.btn.hcb{border-color:var(--hc);box-shadow:inset 6px 0 0 var(--hc)}
+.clsrow{flex-wrap:wrap;gap:10px 18px}
+.clsf{display:flex;align-items:center;gap:8px;flex:1 1 200px}
+.clsf select{flex:1;min-width:0}
+.hsw{width:26px;height:26px;flex:none;background:var(--hc);clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
 
 </style>
 </head>
@@ -912,7 +939,7 @@ tr:first-child td{border-top:0}
   <main class="pane guide" id="guide" aria-label="Guide">
    <header class="ghead">
     <nav class="gidx" aria-label="Guide sections">
-     <a href="#turn" data-sec="turn">Turn</a><a href="#combat" data-sec="combat">Combat</a><a href="#roll" data-sec="roll" aria-label="Where to roll"><span class="lg">Where to roll</span><span class="sh">Rolls</span></a><a href="#build" data-sec="build" aria-label="Building"><span class="lg">Building</span><span class="sh">Build</span></a><a href="#party" data-sec="party" aria-label="Party and rules"><span class="lg">Party &amp; rules</span><span class="sh">Party</span></a><a href="#marks" data-sec="marks" aria-label="Quick pages"><span class="lg">Quick pages</span><span class="sh">Pages</span></a>
+     <a href="#setup" data-sec="setup" aria-label="First-time setup"><span class="lg">Setup</span><span class="sh">Setup</span></a><a href="#turn" data-sec="turn">Turn</a><a href="#combat" data-sec="combat">Combat</a><a href="#roll" data-sec="roll" aria-label="Where to roll"><span class="lg">Where to roll</span><span class="sh">Rolls</span></a><a href="#build" data-sec="build" aria-label="Building"><span class="lg">Building</span><span class="sh">Build</span></a><a href="#party" data-sec="party" aria-label="Party and rules"><span class="lg">Party &amp; rules</span><span class="sh">Party</span></a><a href="#marks" data-sec="marks" aria-label="Quick pages"><span class="lg">Quick pages</span><span class="sh">Pages</span></a>
     </nav>
    </header>
    <div class="brandrow"><h1 class="brand">Four Against Darkness <span>dungeon kit</span></h1>
@@ -923,6 +950,51 @@ tr:first-child td{border-top:0}
     <label class="btn solid pick">Choose PDF<input type="file" class="pdfin" accept="application/pdf,.pdf"></label>
    </div>
    <div class="gbody">
+<section id="setup" class="gs" data-sec="setup"><h2 class="sec">First-time Setup</h2>
+<p class="tip">Do this once, before your first adventure. It takes about 15 minutes. Each step says which table to roll on and where to type the result in the app.</p>
+<h3>1 · Get ready</h3>
+  <div class="step"><div class="num">1</div><div>You need a pencil, two d6 and graph paper. Mark out a <b>20 × 28 square</b> grid for the dungeon <span class="pg"><button class="ref" data-p="104"><span>p.104</span></button></span>. A bigger map means more fights.</div></div>
+  <div class="step"><div class="num">2</div><div>In the app, open <b>Party → Heroes</b>. You start with a Warrior, Cleric, Rogue and Wizard, which is a good first party: it can fight, heal, handle traps and cast spells <span class="pg"><button class="ref rng" data-p="7" data-r="7–8" aria-label="Open p.7, the first page of 7–8"><span>p.7–8</span></button></span>.</div></div>
+
+<h3>2 · Choose four heroes</h3>
+  <div class="step"><div class="num">3</div><div>Keep the starting four, or change a hero with the <b>Class</b> dropdown on their card. Aim for a mix: someone who fights, someone who heals, someone for traps and locks, and someone who casts spells. Race and class are the same thing here, so an Elf is its own class <span class="pg"><button class="ref" data-p="8"><span>p.8</span></button></span>.</div></div>
+  <div class="scroll"><table>
+    <tr><th>Class</th><th>Page</th><th>Life</th><th>Gold</th><th>Starting gear (free)</th><th>Traits</th></tr>
+    <tr><td><b>Warrior</b></td><td class="pg"><button class="ref" data-p="63"><span>63</span></button></td><td>7</td><td>2d6</td><td>Light armor, plus shield and hand weapon, or a two-handed weapon</td><td class="pg"><button class="ref" data-p="63"><span>63</span></button></td></tr>
+    <tr><td><b>Barbarian</b></td><td class="pg"><button class="ref" data-p="24"><span>24</span></button></td><td>8</td><td>d6</td><td>Light armor, shield, hand weapon. May swap shield and hand weapon for a two-handed weapon, or for a bow and light weapon</td><td class="pg"><button class="ref" data-p="25"><span>25</span></button></td></tr>
+    <tr><td><b>Cleric</b></td><td class="pg"><button class="ref" data-p="28"><span>28</span></button></td><td>5</td><td>d6</td><td>Light armor, shield, hand weapon. May swap shield and hand weapon for a two-handed weapon</td><td class="pg"><button class="ref" data-p="29"><span>29</span></button></td></tr>
+    <tr><td><b>Dwarf</b></td><td class="pg"><button class="ref" data-p="30"><span>30</span></button></td><td>6</td><td>3d6</td><td>Light armor, shield, hand weapon. May swap shield and hand weapon for a two-handed weapon and heavy armor</td><td class="pg"><button class="ref" data-p="31"><span>31</span></button></td></tr>
+    <tr><td><b>Elf</b></td><td class="pg"><button class="ref" data-p="34"><span>34</span></button></td><td>5</td><td>2d6</td><td>Light armor, bow, hand weapon</td><td class="pg"><button class="ref" data-p="35"><span>35</span></button></td></tr>
+    <tr><td><b>Halfling</b></td><td class="pg"><button class="ref" data-p="40"><span>40</span></button></td><td>4</td><td>2d6</td><td>Sling, light weapon, d6+3 food rations</td><td class="pg"><button class="ref" data-p="41"><span>41</span></button> ×2</td></tr>
+    <tr><td><b>Rogue</b></td><td class="pg"><button class="ref" data-p="60"><span>60</span></button></td><td>4</td><td>3d6</td><td>Light armor, light weapon, rope, lock-picks</td><td class="pg"><button class="ref" data-p="60"><span>60</span></button></td></tr>
+    <tr><td><b>Wizard</b></td><td class="pg"><button class="ref" data-p="64"><span>64</span></button></td><td>3</td><td>4d6</td><td>Light weapon, spellbook, writing implements</td><td class="pg"><button class="ref" data-p="65"><span>65</span></button></td></tr>
+  </table></div>
+
+<h3>3 · Make each hero</h3>
+<p class="tip">Work down one hero card at a time.</p>
+  <div class="step"><div class="num">4</div><div><b>Name.</b> Type one, or tap the dice beside the name for a random name that fits the class.</div></div>
+  <div class="step"><div class="num">5</div><div><b>Life.</b> The app fills in L1 Life for you (the Life column above). Nothing to roll.</div></div>
+  <div class="step"><div class="num">6</div><div><b>Gold.</b> Roll the dice in the Gold column and type the total into the hero's <b>Gold</b> box. Each hero keeps their own gold.</div></div>
+  <div class="step"><div class="num">7</div><div><b>Gear.</b> Tap <b>+ Starting gear</b>. If the class lets you swap (the table says "May swap"), remove what you're trading, buy the other item in the Shop, then add its price back to their gold, because the swap is free. Gear is equipped automatically, so Attack and Defense update straight away.</div></div>
+  <div class="step"><div class="num">8</div><div><b>Trait.</b> Roll d6 on the class's Traits table (or pick one), then choose it in the <b>Trait</b> dropdown. Halflings take two; if you roll the same one twice, roll again <span class="pg"><button class="ref" data-p="7"><span>p.7</span></button></span>.</div></div>
+  <div class="step"><div class="num">9</div><div><b>Spells and abilities.</b>
+   <b>Wizard</b>: 3 spell slots (L+2). <b>Elf</b>: 1 slot (L) and can cast only in light armor with no shield. Pick a spell for each slot before every adventure <span class="pg"><button class="ref rng" data-p="67" data-r="67–69" aria-label="Open p.67, the first page of 67–69"><span>p.67–69</span></button></span>. You can take the same spell twice.<br>
+   <b>Cleric</b>: Healing ×3 and Blessing ×3 per adventure, already set <span class="pg"><button class="ref" data-p="28"><span>p.28</span></button></span>.
+   <b>Halfling</b>: Luck L+1 per adventure <span class="pg"><button class="ref" data-p="40"><span>p.40</span></button></span>.
+   <b>Barbarian</b>: Rage <span class="pg"><button class="ref" data-p="24"><span>p.24</span></button></span>.</div></div>
+  <div class="step"><div class="num">10</div><div><b>Portrait</b> (optional): tap the square on the card and choose an image.</div></div>
+
+<h3>4 · Shop and light</h3>
+  <div class="step"><div class="num">11</div><div><b>Shop</b> with leftover gold from the equipment list <span class="pg"><button class="ref rng" data-p="81" data-r="81–88" aria-label="Open p.81, the first page of 81–88"><span>p.81–88</span></button></span>. Open the <b>Shop</b> tab and pick who's paying.</div></div>
+  <div class="step"><div class="num">12</div><div><b>Light.</b> No starting kit includes a light, and without one everyone is at −2 on Attack, Defense and Saves <span class="pg"><button class="ref" data-p="110"><span>p.110</span></button></span>. Buy a <b>lantern</b> (4gp) <span class="pg"><button class="ref" data-p="83"><span>p.83</span></button></span>. Whoever holds it uses a hand, so they can't use a shield, bow, sling or two-handed weapon. A rogue or a cleric without a shield works well. Set it in <b>Tallies → Light carried by</b>.</div></div>
+  <div class="step"><div class="num">13</div><div><b>Healing.</b> If there's gold left, bandages and potions help a lot <span class="pg"><button class="ref rng" data-p="81" data-r="81–88" aria-label="Open p.81, the first page of 81–88"><span>p.81–88</span></button></span>.</div></div>
+
+<h3>5 · Into the dungeon</h3>
+  <div class="step"><div class="num">14</div><div><b>Marching Order.</b> Number your heroes 1–4. Positions 1 and 2 are the front and take the fighting in corridors, so put your fighters there and the wizard at the back <span class="pg"><button class="ref" data-p="95"><span>p.95</span></button></span>.</div></div>
+  <div class="step"><div class="num">15</div><div><b>First tile.</b> Roll d6 on the starting tile table and draw that tile at the bottom edge of your grid <span class="pg"><button class="ref" data-p="149"><span>p.149</span></button></span>. From here, follow <a href="#turn">The Turn</a>.</div></div>
+  <div class="step"><div class="num">16</div><div><b>Save a backup</b> of your new party: <b>Party → Tallies → Backup</b>.</div></div>
+</section>
+
 <section id="turn" class="gs" data-sec="turn"><h2 class="sec">The Turn</h2>
 <p class="tip">Tap any page number and the book opens to it.</p><h3>The turn loop</h3>
   <div class="step"><div class="num">1</div><div><b>Start.</b> Roll d6 for the starting tile <span class="pg"><button class="ref" data-p="149"><span>p.149</span></button></span>. Draw it at the bottom of the grid. No content roll.</div></div>
@@ -1318,7 +1390,7 @@ Object.assign(SHORT, {94:'Morale', 105:'Final Boss', 91:'Combat'});
 const nameOf = b => NAMES[b] || 'Page';
 const shortOf = b => SHORT[b] || NAMES[b] || 'Page';
 let SEC = null;
-function secOf(b){ if(!SEC){ SEC = {}; document.querySelectorAll('.gs').forEach(s=>s.querySelectorAll('.ref').forEach(r=>{ const p = +r.dataset.p; if(!SEC[p]) SEC[p] = s.dataset.sec; })); } return SEC[b] || 'marks'; }
+function secOf(b){ if(!SEC){ SEC = {}; document.querySelectorAll('.gs:not([data-sec=setup])').forEach(s=>s.querySelectorAll('.ref').forEach(r=>{ const p = +r.dataset.p; if(!SEC[p]) SEC[p] = s.dataset.sec; })); } return SEC[b] || 'marks'; }
 
 /* ---------- state ---------- */
 let pdf = null, page = store.get('page', 152+OFF), fit = store.get('fit','page'), zoom = store.get('zoom',1);
@@ -1952,6 +2024,11 @@ const ref = (p, label) => `<button class="ref" data-p="${p}" data-sec="${K.secOf
 const ico = (id, cls='ic') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const envNow = () => TBL[K.env()] ? K.env() : 'd';
 const who = h => h ? (h.name || h.cls) : '';
+/* hero accent colours */
+const HCOL = {Sky:'#4EA8FF', Gold:'#F4C430', Magenta:'#E04FD0', Teal:'#2EC4B6', Coral:'#FF7A59', Lime:'#A3E635', Violet:'#8B7CF6', Rose:'#FF5C8A', Ice:'#BFE9FF', Bronze:'#D08C4A'};
+const HDEF = ['Sky','Gold','Magenta','Teal','Coral','Lime'];
+const hcolName = h => { if(!HCOL[h.color]){ const used = S.heroes.map(x=>x.color); h.color = HDEF.find(c=>!used.includes(c)) || HDEF[Math.max(0,S.heroes.indexOf(h)) % HDEF.length]; } return h.color; };
+const hc = h => ` style="--hc:${HCOL[hcolName(h)]}"`;
 const uid = () => 'h' + Math.random().toString(36).slice(2,8);
 
 /* ---------- state ---------- */
@@ -2335,11 +2412,11 @@ function xpGive(){
   <div class="row"><button class="btn solid sm" data-hid="${h.id}" data-xpok>It worked</button><button class="btn sm" data-hid="${h.id}" data-xpno>No luck</button><button class="btn sm" data-xpx>Cancel</button></div></div>`;
  const can = S.heroes.filter(x=>x.life>0 && !xpBlocked(x));
  return `<div class="xpgive"><b>${S.p.xp} XP roll${S.p.xp>1?'s':''} to give.</b> Who rolls?${S.p.lastLev && byId(S.p.lastLev) && xpBlocked(byId(S.p.lastLev)) ? ` <span class="lbl">(${esc(who(byId(S.p.lastLev)))} just levelled)</span>` : ''}
-  <div class="row">${can.map(x=>`<button class="btn sm blue" data-hid="${x.id}" data-xpgo>${esc(who(x))} L${x.lvl}</button>`).join('')}</div></div>`;
+  <div class="row">${can.map(x=>`<button class="btn sm blue hcb" data-hid="${x.id}" data-xpgo${hc(x)}>${esc(who(x))} L${x.lvl}</button>`).join('')}</div></div>`;
 }
 function hrow(h){
  const s = stats(h), dead = h.life<=0;
- return `<div class="hrow${dead?' dead':''}">
+ return `<div class="hrow hcx${dead?' dead':''}"${hc(h)}>
   <button class="hn" data-hgo="${h.id}" aria-label="Open ${esc(who(h))}'s sheet">${pimg(h,'pthumb')}<span class="hnt"><b class="${dead?'struck':''}" data-nm="${h.id}">${esc(who(h))}</b><small>${h.name?esc(h.cls)+' ':''}L${h.lvl} · A ${sgn(s.atk)} · D ${sgn(s.def)}</small></span></button>
   <div class="cells">${lifeCells(h)}</div><span class="lifen">${h.life}/${h.max}</span></div>`;
 }
@@ -2541,14 +2618,15 @@ function card(h){
  const uses = h.uses.map((u,j)=>{ if(A0[u.name]) return ''; let d=''; for(let k=1;k<=u.max;k++) d+=`<button class="cell blue${k<=u.left?' on':''}" data-hid="${id}" data-u="${j}" data-k="${k}" aria-label="${k} left">${CELL}</button>`;
   return `<div class="urow"><input value="${esc(u.name)}" placeholder="Spell or ability" data-hid="${id}" data-un="${j}" aria-label="Name of this use"><div class="cells">${d}</div><span class="seg"><button data-hid="${id}" data-um="${j}" data-d="-1" aria-label="Fewer uses">−</button><button data-hid="${id}" data-um="${j}" data-d="1" aria-label="More uses">+</button></span></div>`; }).join('');
  const xp = S.p.xp ? (openXP===id ? xpGive() : xpBlocked(h) ? `<p class="hint">Just levelled up, so give the next XP roll to someone else.</p>` : `<div class="row" style="margin:8px 0"><button class="btn sm blue" data-hid="${id}" data-xpgo>Use an XP roll (${S.p.xp} left)</button></div>`) : '';
- return `<article class="card${h.life<=0?' ':''}" id="hc-${id}">
+ return `<article class="card hcx${h.life<=0?' ':''}" id="hc-${id}"${hc(h)}>
   <div class="ctop">
    <label class="pframe" title="Tap to choose a portrait">${pimg(h,'pbig')}<input type="file" accept="image/*" data-hid="${id}" data-portrait class="vh" aria-label="Choose a portrait for ${esc(who(h))}"><span class="pcap">${PORT[id]?'Change':'Add portrait'}</span></label>
    ${PORT[id]?`<button class="btn sm pclear" data-hid="${id}" data-prm aria-label="Remove portrait">Remove</button>`:''}
    <div class="nmrow"><input class="hname" data-hid="${id}" data-f="name" value="${esc(h.name)}" placeholder="Hero name" aria-label="Hero name"><button class="ibtn rname" data-hid="${id}" data-rname aria-label="Roll a random ${esc(h.cls)} name" title="Random name">${ico('dice')}</button></div>
    <span class="lvctl" aria-label="Level"><button data-hid="${id}" data-lv="-1" aria-label="Level down">${ico('minus')}</button><b>L${h.lvl}</b><button data-hid="${id}" data-lv="1" aria-label="Level up">${ico('plus')}</button></span>
   </div>
-  <label class="clsrow"><span class="lbl">Class</span><select data-hid="${id}" data-clsel aria-label="Class">${Object.keys(CLS).map(c=>`<option${c===h.cls?' selected':''}>${c}</option>`).join('')}</select></label>
+  <div class="clsrow"><label class="clsf"><span class="lbl">Class</span><select data-hid="${id}" data-clsel aria-label="Class">${Object.keys(CLS).map(c=>`<option${c===h.cls?' selected':''}>${c}</option>`).join('')}</select></label>
+   <label class="clsf"><span class="lbl">Colour</span><span class="hsw" aria-hidden="true"></span><select data-hid="${id}" data-hcol aria-label="Hero colour">${Object.keys(HCOL).map(c=>`<option${c===hcolName(h)?' selected':''}>${c}</option>`).join('')}</select></label></div>
   ${xp}
   <div class="csec"><div class="csh"><span class="lbl">Life</span><span class="lbl">max ${h.max}${h.auto?'':' (set by hand)'}</span></div>
    <div class="lifebox"><div class="cells">${lifeCells(h)}</div><span class="lifen">${h.life}/${h.max}</span>
@@ -2565,7 +2643,7 @@ function card(h){
 }
 function heroesHTML(){
  const h = byId(HID) || S.heroes[0];
- const tabs = S.heroes.map(x=>`<button class="htab${x.life<=0?' dead':''}" data-hgo="${x.id}" aria-pressed="${h && x.id===h.id}">${pimg(x,'ptab')}<b data-nm="${x.id}">${esc(who(x))}</b><span>${x.life<=0?'down':`Life ${x.life}/${x.max}`}</span></button>`).join('')
+ const tabs = S.heroes.map(x=>`<button class="htab hcx${x.life<=0?' dead':''}" data-hgo="${x.id}" aria-pressed="${h && x.id===h.id}"${hc(x)}>${pimg(x,'ptab')}<b data-nm="${x.id}">${esc(who(x))}</b><span>${x.life<=0?'down':`Life ${x.life}/${x.max}`}</span></button>`).join('')
   + (S.heroes.length<6 ? `<button class="htab add" data-hadd aria-label="Add a hero">${ico('plus')}</button>` : '');
  return `<nav class="htabs" aria-label="Heroes">${tabs}</nav>${h ? card(h) : '<p class="hint" style="padding:0 14px">No heroes yet. Add one with +.</p>'}`;
 }
@@ -2650,7 +2728,7 @@ function renderPad(){
  const s = stats(h), die = tierDie(h), [dmax, dex] = DIEX[tierH(h)-1], bon = atk ? s.atk : s.def, list = atk ? s.A : s.D;
  const target = atk ? L0 : L0+1, need = target - bon;
  const needTxt = need<=2 ? `2+ on the ${die} (only a 1 fails)` : need<=dmax ? `${need}+ on the ${die}` : `more than a ${die} can show: you need an explosion (${dex}+) and then the rest`;
- const who = `<div class="pwho" role="group" aria-label="Who rolls">${alive.map(x=>`<button class="buyer" data-ph="${x.id}" aria-pressed="${x.id===h.id}"><b>${esc(who_(x))}</b><span>${die===tierDie(x)?'':tierDie(x)+' '}${sgn(atk?stats(x).atk:stats(x).def)}</span></button>`).join('')}</div>`;
+ const who = `<div class="pwho" role="group" aria-label="Who rolls">${alive.map(x=>`<button class="buyer hcx" data-ph="${x.id}" aria-pressed="${x.id===h.id}"${hc(x)}><b>${esc(who_(x))}</b><span>${die===tierDie(x)?'':tierDie(x)+' '}${sgn(atk?stats(x).atk:stats(x).def)}</span></button>`).join('')}</div>`;
  const lines = list.length ? list.map(([l,v,cx])=>`<div class="bdl${cx?' bx':''}"><span>${esc(l)}</span><b>${sgn(v)}</b></div>`).join('') : `<div class="bdl"><span>No bonuses</span><b>+0</b></div>`;
  const bd = `<div class="pbd"><div class="bdl"><span>Roll</span><b>${die}</b></div>${lines}<div class="bdl ptot"><span>${esc(who_(h))} rolls</span><b>${die} ${sgn(bon)}</b></div>
   <div class="say">${atk ? `To hit, the total must reach <b>${L0}</b> (the foe's L). Every full ${L0} is ${major?'1 damage':'1 kill'}.` : `To block, the total must beat <b>${L0}</b>: ${L0+1} or more.`} So you need <b>${needTxt}</b>. A ${dex}${dex<dmax?'+':''} explodes: roll again and add. ${ref(atk?91:93, atk?'p.91':'p.93')}</div></div>`;
@@ -2780,7 +2858,7 @@ function handle(b, d, h){
  if(d.ld){ h.life = clamp(h.life + +d.ld, 0, h.max); return `${nm} Life ${h.life}/${h.max}`; }
  if(d.md){ h.max = clamp(h.max + +d.md, 1, 30); h.auto = false; h.life = Math.min(h.life, h.max); return `${nm} max Life ${h.max}`; }
  if(d.lv){ setLevel(h, h.lvl + +d.lv); return `${nm} level ${h.lvl}`; }
- if(d.cls){ if(d.cls===h.cls) return undefined; const nh = mkHero(d.cls, h.name); nh.id = h.id; setLevel(nh, h.lvl); nh.life = nh.max; ['gold','goldSet','notes','gear'].forEach(k=>nh[k]=h[k]); S.heroes[S.heroes.indexOf(h)] = nh; return `${nm} is now a ${d.cls}: Life set to ${nh.max}, traits cleared`; }
+ if(d.cls){ if(d.cls===h.cls) return undefined; const nh = mkHero(d.cls, h.name); nh.id = h.id; setLevel(nh, h.lvl); nh.life = nh.max; ['gold','goldSet','notes','gear','color'].forEach(k=>nh[k]=h[k]); S.heroes[S.heroes.indexOf(h)] = nh; return `${nm} is now a ${d.cls}: Life set to ${nh.max}, traits cleared`; }
  if('rname' in d){ const was = h.name; let n = genName(h.cls); for(let i=0;i<5 && n===was;i++) n = genName(h.cls); h.name = n; return `Named ${n}`; }
  if('prm' in d){ delete PORT[h.id]; savePort(); render(); note(`${nm}: portrait removed`); return; }
  if('rbd' in d){ const k = h.id+':r'; openBD.has(k) ? openBD.delete(k) : openBD.add(k); return null; }
@@ -2858,6 +2936,7 @@ party.addEventListener('change', e=>{
  if(d.trsel!==undefined && h){ const label = handle(t, {trp:d.trsel, v:t.value, hid:d.hid}, h); render(); if(label) commit(label); return; }
  if('lightsel' in d){ S.p.light = t.value; render(); commit(t.value ? `${who(byId(t.value))} carries the light` : 'No light carried'); return; }
  if(d.housesel){ handle(t, {house:d.housesel, v:t.value}, null); return; }
+ if('hcol' in d && h){ h.color = t.value; render(); commit(`${who(h)}: ${t.value}`); return; }
  if('clsel' in d && h){ const label = handle(t, {cls:t.value, hid:d.hid}, h); if(label){ render(); commit(label); } return; }
  if('gnset' in d){ const g = S.enc.g[+d.g], v = parseInt(t.value,10); if(!g) return; if(v>0){ g.n = clamp(v,1,99); g.hit = Math.min(g.hit, g.n); g.counted = true; } render(); if(v>0) commit(`${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`); return; }
  if('encenv' in d){ K.setEnv(t.value); return; }
@@ -2891,7 +2970,7 @@ function renderShop(){
  let h = byId(shopFor) || S.heroes[0]; shopFor = h ? h.id : '';
  if(!h){ el.innerHTML = '<p class="hint" style="padding:14px">Add a hero on the Party tab first.</p>'; return; }
  const g = goldOf(h);
- const buyers = S.heroes.map(x=>`<button class="buyer" data-buyer="${x.id}" aria-pressed="${x.id===h.id}"><b>${esc(who(x))}</b><span>${goldOf(x)}gp</span></button>`).join('');
+ const buyers = S.heroes.map(x=>`<button class="buyer hcx" data-buyer="${x.id}" aria-pressed="${x.id===h.id}"${hc(x)}><b>${esc(who(x))}</b><span>${goldOf(x)}gp</span></button>`).join('');
  const list = SHOP.map(([cat,items])=>`<h3>${cat}</h3>${items.map(([nm,pr,pg,dd])=>`<div class="srow2${pr>g?' cant':''}"><div class="sname"><b>${nm}</b><span>${dd}</span></div>${ref(pg, `p.${pg}`)}<button class="btn sm buy" data-buy="${esc(nm)}" ${pr>g?'disabled':''} aria-label="Buy ${esc(nm)} for ${pr}gp">${pr}gp</button></div>`).join('')}`).join('');
  const carry = S.heroes.map(x=>`<div class="carry"><div class="carryh"><b>${esc(who(x))}</b><span class="lbl">${goldOf(x)}gp</span></div><div class="gear">${(x.gear||[]).length ? x.gear.map((it,q)=>`<span class="gchip">${esc(it.n)}${it.q>1?` ×${it.q}`:''}<select data-mv="${x.id}:${q}" aria-label="Give ${esc(it.n)} to"><option value="">give…</option>${S.heroes.map(y=>y.id===x.id?'':`<option value="${y.id}">to ${esc(who(y))}</option>`).join('')}<option value="sell">sell${PRICE[it.n]?` (+${Math.floor(PRICE[it.n]/2)}gp)`:''}</option></select></span>`).join('') : '<span class="lbl">Nothing yet</span>'}</div></div>`).join('');
  el.innerHTML = `<section class="shopsec">
