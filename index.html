@@ -790,6 +790,9 @@ tr:first-child td{border-top:0}
 .rname:active{background:var(--press)}
 @media (max-width:520px){ .hname{font-size:24px!important} }
 
+.clsrow{display:flex;align-items:center;gap:10px;margin:8px 0}
+.clsrow select{flex:1;max-width:260px;font:800 17px var(--f-disp);text-transform:uppercase;letter-spacing:.02em}
+
 </style>
 </head>
 <body>
@@ -2473,7 +2476,7 @@ function card(h){
    <div class="nmrow"><input class="hname" data-hid="${id}" data-f="name" value="${esc(h.name)}" placeholder="Hero name" aria-label="Hero name"><button class="ibtn rname" data-hid="${id}" data-rname aria-label="Roll a random ${esc(h.cls)} name" title="Random name">${ico('dice')}</button></div>
    <span class="lvctl" aria-label="Level"><button data-hid="${id}" data-lv="-1" aria-label="Level down">${ico('minus')}</button><b>L${h.lvl}</b><button data-hid="${id}" data-lv="1" aria-label="Level up">${ico('plus')}</button></span>
   </div>
-  <div class="clsrow" role="group" aria-label="Class">${Object.keys(CLS).map(c=>`<button data-hid="${id}" data-cls="${c}" aria-pressed="${c===h.cls}">${c}</button>`).join('')}</div>
+  <label class="clsrow"><span class="lbl">Class</span><select data-hid="${id}" data-clsel aria-label="Class">${Object.keys(CLS).map(c=>`<option${c===h.cls?' selected':''}>${c}</option>`).join('')}</select></label>
   ${xp}
   <div class="csec"><div class="csh"><span class="lbl">Life</span><span class="lbl">max ${h.max}${h.auto?'':' (set by hand)'}</span></div>
    <div class="lifebox"><div class="cells">${lifeCells(h)}</div><span class="lifen">${h.life}/${h.max}</span>
@@ -2722,6 +2725,7 @@ party.addEventListener('change', e=>{
  if('portrait' in d && h && t.files && t.files[0]){ shrinkImage(t.files[0]).then(u=>{ const old = PORT[h.id]; PORT[h.id] = u;
    if(!savePort()){ if(old) PORT[h.id] = old; else delete PORT[h.id]; note('Not enough space on this device for that portrait'); return; }
    save(); render(); note(`${who(h)}: portrait saved`); }).catch(err=>note(err.message)); t.value = ''; return; }
+ if('clsel' in d && h){ const label = handle(t, {cls:t.value, hid:d.hid}, h); if(label){ render(); commit(label); } return; }
  if('encenv' in d){ K.setEnv(t.value); return; }
  if(d.g!==undefined){ const g = S.enc.g[+d.g]; if(!g) return;
   if('pick' in d){ if(t.value==='__other'){ g.custom = true; g.mon = ''; g.dice = ''; } else { g.custom = false; pickMon(g, t.value); } render(); commit(`Foe: ${g.name||'other'}`); return; }
