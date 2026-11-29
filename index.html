@@ -848,6 +848,14 @@ tr:first-child td{border-top:0}
 :root{--hp:#D7263D}
 :root[data-theme=night]{--hp:#FF4646}
 .cell.life.on{color:var(--hp)}
+/* − [number] + stepper */
+.stepper{display:inline-flex;align-items:center;gap:0}
+.stepper .lbl{margin-right:8px}
+.stepper button{width:48px;height:48px;border:2px solid var(--ink);background:none;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.stepper button:active{background:var(--press)}
+.stepper input{width:64px;height:48px;border:2px solid var(--ink);border-left:0;border-right:0;border-radius:0;background:var(--paper);color:var(--ink);text-align:center;font:900 italic 26px var(--f-disp);padding:0;-moz-appearance:textfield}
+.stepper input:focus{outline:3px solid var(--hot);outline-offset:-3px}
+.gline .cnt{font-size:20px}
 
 </style>
 </head>
@@ -2267,7 +2275,7 @@ function gHTML(g,j){
   void list;
   body = `<div class="say">Pick which ${major?'monster':'foes'} you rolled from the list above. ${ref(pg, `${TNAME[g.t]} table p.${pg}`)}</div>`;
  } else {
-  const countAsk = !major && !g.counted ? `<div class="alert cntask">How many? Roll <b class="mono">${esc(g.dice||'the dice')}</b>, then set the number with <b>− / +</b> below.</div>` : '';
+  const countAsk = !major && !g.counted ? `<div class="alert cntask">How many? Roll <b class="mono">${esc(g.dice||'the dice')}</b>, then type it or use <b>− / +</b>.</div>` : '';
   let marks = ''; for(let k=1;k<=g.n;k++){ const dmg = k<=g.hit, fr = k>lo && k<=hi;
    marks += major ? `<button class="cell foe maj${dmg?'':' on'}${fr?' fresh':''}" data-g="${j}" data-hit="${k}" aria-label="${k} damage">${CELL}</button>`
                   : `<button class="cell foe${dmg?' kill':''}${fr?' fresh':''}" data-g="${j}" data-hit="${k}" aria-label="${k} slain">${CELLX}</button>`; }
@@ -2278,8 +2286,8 @@ function gHTML(g,j){
   else if(!major && left < g.n/2 && !noMorale && !g.morale) alert = `<div class="alert">Under half their number: roll Morale once (${moraleTxt(g)}). 1–3 they run away. ${ref(94,'p.94')}<div class="row"><button class="btn sm" data-g="${j}" data-mor="fled">They ran</button><button class="btn sm" data-g="${j}" data-mor="stay">They stay</button></div></div>`;
   else if(major && g.hit > g.n/2 && g.L>1) alert = `<div class="alert">Lost over half its Life: its Level drops to <b class="mono">L${effL(g)}</b>.${g.react==='Fight'&&!g.boss&&!g.morale?` A "Fight" foe now tests Morale (${moraleTxt(g)}; 1–3 it flees).<div class="row"><button class="btn sm" data-g="${j}" data-mor="fled">It fled</button><button class="btn sm" data-g="${j}" data-mor="stay">It stays</button></div>`:''}</div>`;
   body = `${countAsk}<div class="cells marks" role="group" aria-label="${major?'Damage':'Slain'}">${marks}</div>
-   <div class="gline"><span class="cnt">${major?`Life ${left}/${g.n}`:`${left} of ${g.n} left`}</span>
-    <span class="lvctl"><button data-g="${j}" data-gn="-1" aria-label="${major?'Lower Life':'One fewer'}">${ico('minus')}</button><button data-g="${j}" data-gn="1" aria-label="${major?'Raise Life':'One more'}">${ico('plus')}</button></span>
+   <div class="gline"><span class="stepper"><span class="lbl">${major?'Life':'How many'}</span><button data-g="${j}" data-gn="-1" aria-label="${major?'Lower Life':'One fewer'}">${ico('minus')}</button><input data-g="${j}" data-gnset inputmode="numeric" pattern="[0-9]*" value="${g.n}" aria-label="${major?'Life':'Number of foes'}"><button data-g="${j}" data-gn="1" aria-label="${major?'Raise Life':'One more'}">${ico('plus')}</button></span>
+    <span class="cnt">${major?`${left} left`:`${left} left`}</span>
     <span class="grow"></span>
     <button class="btn solid sm" data-g="${j}" data-hitpad ${left<=0||g.fled?'disabled':''}>Attack…</button>
     <button class="btn sm" data-g="${j}" data-defpad ${left<=0||g.fled?'disabled':''}>Defend…</button></div>
@@ -2693,7 +2701,7 @@ function handle(b, d, h){
  if('recount' in d){ g.counted = false; return null; }
  if(d.hit){ const k = +d.hit; g.hit = g.hit===k ? k-1 : k; return `${g.name||TNAME[g.t]}: ${isMajor(g)?`${g.n-g.hit}/${g.n} Life`:`${g.n-g.hit} of ${g.n} left`}`; }
  if(d.gl){ g.L = clamp(g.L + +d.gl, 1, 20); return `${g.name||TNAME[g.t]} L${g.L}`; }
- if(d.gn){ g.counted = true; g.n = clamp(g.n + +d.gn, 1, 40); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
+ if(d.gn){ g.counted = true; g.n = clamp(g.n + +d.gn, 1, 99); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
  if(d.mor){ g.morale = d.mor; g.fled = d.mor==='fled'; return g.fled ? `${g.name||'They'} fled` : `${g.name||'They'} stay and fight`; }
  if('hitpad' in d){ openPad(j,'atk'); return undefined; }
  if('defpad' in d){ openPad(j,'def'); return undefined; }
@@ -2829,6 +2837,7 @@ party.addEventListener('change', e=>{
  if('lightsel' in d){ S.p.light = t.value; render(); commit(t.value ? `${who(byId(t.value))} carries the light` : 'No light carried'); return; }
  if(d.housesel){ handle(t, {house:d.housesel, v:t.value}, null); return; }
  if('clsel' in d && h){ const label = handle(t, {cls:t.value, hid:d.hid}, h); if(label){ render(); commit(label); } return; }
+ if('gnset' in d){ const g = S.enc.g[+d.g], v = parseInt(t.value,10); if(!g) return; if(v>0){ g.n = clamp(v,1,99); g.hit = Math.min(g.hit, g.n); g.counted = true; } render(); if(v>0) commit(`${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`); return; }
  if('encenv' in d){ K.setEnv(t.value); return; }
  if(d.g!==undefined){ const g = S.enc.g[+d.g]; if(!g) return;
   if('pick' in d){ if(t.value==='__other'){ g.custom = true; g.mon = ''; g.dice = ''; } else { g.custom = false; pickMon(g, t.value); } render(); commit(`Foe: ${g.name||'other'}`); return; }
