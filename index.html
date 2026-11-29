@@ -857,6 +857,15 @@ tr:first-child td{border-top:0}
 .stepper input:focus{outline:3px solid var(--hot);outline-offset:-3px}
 .gline .cnt{font-size:20px}
 
+/* resizable party strip */
+.fight,.fight.nofoes{grid-template-rows:minmax(0,1fr) auto auto auto auto}
+.fight>.foes{grid-row:1}.fight>.xpgive{grid-row:2}.fight>.hgrip{grid-row:3}.fight>.hrows{grid-row:4}.fight>.facts{grid-row:5}
+.hgrip{height:26px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;border-top:3px solid var(--hot);background:var(--paper);user-select:none;-webkit-user-select:none}
+.hgrip span{width:72px;height:6px;border-radius:3px;background:var(--lead)}
+.hgrip.on span,.hgrip:active span{background:var(--hot)}
+.fight>.hrows{border-top:0}
+.fight>.hrows.sized{max-height:none}
+
 </style>
 </head>
 <body>
@@ -2344,7 +2353,8 @@ function fightHTML(){
    ${G.length ? G.map(gHTML).join('') : `<p class="hint">Rolled foes on Tile Content? Add them below, then mark kills and damage as you roll by hand. Next Major Foe: Final Boss check d6 + ${S.p.major}.</p>`}
   </div>
   ${xpGive()}
-  <div class="hrows" role="group" aria-label="Heroes' Life">${S.heroes.map(hrow).join('')}</div>
+  <div class="hgrip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the party strip. Double-tap to reset." title="Drag to resize · double-tap to reset"><span></span></div>
+  <div class="hrows${stripH()?' sized':''}" role="group" aria-label="Heroes' Life"${stripH()?` style="height:${stripH()}px"`:''}>${S.heroes.map(hrow).join('')}</div>
   <div class="facts">
    <button class="btn sm addc" data-cat="v" data-add="v">+ Vermin</button><button class="btn sm addc" data-cat="m" data-add="m">+ Minions</button><button class="btn sm addc" data-cat="w" data-add="w">+ Weird</button><button class="btn sm addc" data-cat="b" data-add="b">+ Boss</button>
    ${G.length ? `<div class="end"><button class="btn solid" data-won>Won the fight</button><button class="btn" data-end>${ico('door')}Fled or avoided</button></div>` : ''}
@@ -2592,6 +2602,18 @@ function tallyHTML(){
 
 /* ---------- render ---------- */
 const pbody = $('pbody');
+/* drag the bar above the party strip to resize it; the size is remembered */
+function stripH(){ const v = +K.store.get('hstrip', 0); return v>0 ? v : 0; }
+let grip = null, lastGripTap = 0;
+pbody.addEventListener('pointerdown', e=>{ const gr = e.target.closest('.hgrip'); if(!gr) return;
+ const now = Date.now(); if(now - lastGripTap < 350){ K.store.set('hstrip', 0); lastGripTap = 0; render(); return; } lastGripTap = now;
+ const hr = gr.nextElementSibling, fight = gr.closest('.fight'); if(!hr || !fight) return;
+ e.preventDefault(); gr.setPointerCapture(e.pointerId); gr.classList.add('on');
+ grip = {y:e.clientY, h:hr.getBoundingClientRect().height, hr, gr, max: fight.getBoundingClientRect().height - 140}; });
+pbody.addEventListener('pointermove', e=>{ if(!grip) return; const h = Math.round(Math.max(0, Math.min(grip.max, grip.h - (e.clientY - grip.y))));
+ grip.hr.style.height = h + 'px'; grip.hr.classList.add('sized'); grip.cur = h; });
+const gripEnd = ()=>{ if(!grip) return; grip.gr.classList.remove('on'); if(grip.cur!==undefined) K.store.set('hstrip', Math.max(1, grip.cur)); grip = null; };
+pbody.addEventListener('pointerup', gripEnd); pbody.addEventListener('pointercancel', gripEnd);
 const scrollMem = K.store.get('pscroll', {});
 let lastSub = '';
 function render(){
