@@ -2697,7 +2697,7 @@ function exploreHTML(){
   ${ev==='x'?'<p class="hint">Fiendish Foes use the dungeon tables here; foes come from the Fiendish Foes tables.</p>':''}
   <div class="row xtop"><button class="btn solid" data-xnew="1" ${X.tiles.length?'':'hidden'}>New tile</button><button class="btn" data-xback ${X.tiles.length>1?'':'hidden'}>Walk back through a tile…</button>${X.tiles.length?`<span class="grow"></span>${!S.p.boss && !X.done ? '<button class="btn sm" data-xout>Leave the dungeon…</button>' : ''}<button class="btn sm redp" data-xclear>Clear map log</button>`:''}</div>
   ${exitHTML(X)}
-  ${X.back ? backHTML(X) : ''}
+  ${X.back ? (()=>{ try{ return backHTML(X); }catch(err){ return `<div class="alert">Walk back hit a snag (${esc(err.message)}). Send Claude a backup so it can be fixed.</div>`; } })() : ''}
   ${body}
   ${X.tiles.length ? `<h3 class="xlogh">Tiles this adventure</h3><div class="xlogs">${log}</div>` : ''}
  </div>`;
@@ -2706,7 +2706,7 @@ function exploreClick(d){
  const X = xs(), t = xtile();
  if(d.xnew){ X.tiles.push(d.xnew==='start' ? {start:true, r:{}} : {kind:'room', r:{}, fought:{}}); X.cur = X.tiles.length-1; X.back = undefined; return d.xnew==='start' ? 'Starting tile drawn' : `Tile ${X.cur}`; }
  if(d.xgo!==undefined){ X.cur = +d.xgo; return null; }
- if('xback' in d){ X.back = true; return null; }
+ if('xback' in d){ X.back = true; X.done = false; setTimeout(()=>{ const c = document.querySelector('.xback'); if(c) c.scrollIntoView({block:'start', behavior:'smooth'}); }, 30); return null; }
  if('xbackx' in d){ X.back = undefined; return null; }
  if('xclear' in d){ X.tiles = []; X.cur = -1; X.back = undefined; return 'Cleared the map log'; }
  if(d.xd){ const k = d.xd, min = +d.min, max = +d.max, cur = t && t.r[k];
