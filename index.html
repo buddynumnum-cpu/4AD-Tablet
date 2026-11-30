@@ -952,6 +952,12 @@ tr:first-child td{border-top:0}
 @media (max-width:520px){ .hrow .hend{grid-area:l} }
 @media (min-width:521px) and (max-width:899px) and (min-height:1000px){ .hrow .hend{grid-area:auto} }
 .mo button{width:40px;height:26px}
+.mgrip{display:flex;flex-direction:column;justify-content:center;gap:4px;width:44px;height:44px;padding:0 10px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.mgrip i{display:block;height:3px;border-radius:2px;background:var(--ink2)}
+.mgrip:active i{background:var(--hc,var(--ink))}
+.hrow.dragging{position:relative;z-index:3;background:var(--paper2);box-shadow:0 6px 18px rgba(0,0,0,.45),inset 6px 0 0 var(--hc);transition:none}
+.hrows .hrow{transition:transform 120ms ease}
+.hrows .hrow.dragging{transition:none}
 
 </style>
 </head>
@@ -2482,7 +2488,7 @@ function hrow(h){
  const s = stats(h), dead = h.life<=0, i = S.heroes.indexOf(h), p = mpos(h), corr = corrNow() && S.enc.g.some(g=>g.hit<g.n && !g.fled);
  return `<div class="hrow hcx${dead?' dead':''}${corr && p>2 ? ' rear' : ''}"${hc(h)}>
   <button class="hn" data-hgo="${h.id}" aria-label="Open ${esc(who(h))}'s sheet"><i class="mpos" title="Marching order">${dead?'✝':p}</i>${pimg(h,'pthumb')}<span class="hnt"><b class="${dead?'struck':''}" data-nm="${h.id}">${esc(who(h))}</b><small>${h.name?esc(h.cls)+' ':''}L${h.lvl} · A ${sgn(s.atk)} · D ${sgn(s.def)}</small></span></button>
-  <div class="cells">${lifeCells(h)}</div><span class="hend"><span class="lifen">${h.life}/${h.max}</span><span class="mo"><button data-mo="${i}" data-d="-1" aria-label="Move ${esc(who(h))} up the marching order" ${i===0?'disabled':''}>▲</button><button data-mo="${i}" data-d="1" aria-label="Move ${esc(who(h))} down the marching order" ${i===S.heroes.length-1?'disabled':''}>▼</button></span></span></div>`;
+  <div class="cells">${lifeCells(h)}</div><span class="hend"><span class="lifen">${h.life}/${h.max}</span><span class="mgrip" data-mgrip="${i}" role="button" aria-label="Hold and drag to move ${esc(who(h))} in the marching order" title="Hold and drag to reorder"><i></i><i></i><i></i></span></span></div>`;
 }
 /* ===================== EXPLORE: enter each roll as you go, from new tile to search ===================== */
 const XENV = () => { const e = envNow(); return e==='c' || e==='f' ? e : 'd'; };
@@ -2717,7 +2723,7 @@ function fightHTML(){
    ${G.length ? G.map(gHTML).join('') : `<p class="hint">Rolled foes on Tile Content? Add them below, then mark kills and damage as you roll by hand. Next Major Foe: Final Boss check d6 + ${S.p.major}.</p>`}
   </div>
   ${xpGive()}
-  <div class="hgrip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the party strip. Double-tap to reset." title="Drag to resize · double-tap to reset"><em>Marching order</em><span></span><em>${corrNow()?'Corridor: 1–2 fight':'▲▼ to reorder'}</em></div>
+  <div class="hgrip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the party strip. Double-tap to reset." title="Drag to resize · double-tap to reset"><em>Marching order</em><span></span><em>${corrNow()?'Corridor: 1–2 fight':'Drag ≡ to reorder'}</em></div>
   <div class="hrows${stripH()?' sized':''}" role="group" aria-label="Heroes' Life"${stripH()?` style="height:${stripH()}px"`:''}>${S.heroes.map(hrow).join('')}</div>
   <div class="facts">
    <button class="btn sm addc" data-cat="v" data-add="v">+ Vermin</button><button class="btn sm addc" data-cat="m" data-add="m">+ Minions</button><button class="btn sm addc" data-cat="w" data-add="w">+ Weird</button><button class="btn sm addc" data-cat="b" data-add="b">+ Boss</button>
@@ -2981,6 +2987,23 @@ pbody.addEventListener('pointermove', e=>{ if(!grip) return; const h = Math.roun
  grip.hr.style.height = h + 'px'; grip.hr.classList.add('sized'); grip.cur = h; });
 const gripEnd = ()=>{ if(!grip) return; grip.gr.classList.remove('on'); if(grip.cur!==undefined) K.store.set('hstrip', Math.max(1, grip.cur)); grip = null; };
 pbody.addEventListener('pointerup', gripEnd); pbody.addEventListener('pointercancel', gripEnd);
+/* hold and drag ≡ to change the marching order */
+let mdrag = null;
+pbody.addEventListener('pointerdown', e=>{ const g = e.target.closest('.mgrip'); if(!g) return;
+ const row = g.closest('.hrow'), box = row && row.parentElement; if(!row) return;
+ e.preventDefault(); g.setPointerCapture(e.pointerId);
+ const rows = [...box.querySelectorAll('.hrow')], rects = rows.map(r=>r.getBoundingClientRect());
+ mdrag = {g, row, rows, rects, from: +g.dataset.mgrip, y: e.clientY, to: +g.dataset.mgrip};
+ row.classList.add('dragging'); });
+pbody.addEventListener('pointermove', e=>{ if(!mdrag) return; const dy = e.clientY - mdrag.y, {rows, rects, from, row} = mdrag;
+ row.style.transform = `translateY(${dy}px)`;
+ const mid = rects[from].top + rects[from].height/2 + dy; let to = 0;
+ rects.forEach((r,k)=>{ if(k!==from && mid > r.top + r.height/2) to++; });
+ mdrag.to = to; const h = rects[from].height;
+ rows.forEach((r,k)=>{ if(k===from) return; let sh = 0; if(from<to && k>from && k<=to) sh = -h; if(from>to && k<from && k>=to) sh = h; r.style.transform = sh ? `translateY(${sh}px)` : ''; }); });
+const mEnd = ()=>{ if(!mdrag) return; const {from, to, rows} = mdrag; rows.forEach(r=>{ r.style.transform = ''; r.classList.remove('dragging'); }); mdrag = null;
+ if(to!==from){ const a = S.heroes, [x] = a.splice(from,1); a.splice(to,0,x); vib(); render(); commit(`Marching order: ${S.heroes.filter(y=>y.life>0).map((y,k)=>`${k+1} ${who(y)}`).join(', ')}`); } };
+pbody.addEventListener('pointerup', mEnd); pbody.addEventListener('pointercancel', mEnd);
 const scrollMem = K.store.get('pscroll', {});
 let lastSub = '';
 function render(){
