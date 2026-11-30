@@ -975,6 +975,15 @@ tr:first-child td{border-top:0}
 
 .ctag{font:800 15px var(--f-disp);text-transform:uppercase;padding:2px 8px;border:2px solid var(--rule)}
 
+/* resizable roll tray */
+.pad{display:flex;flex-direction:column;padding:0 12px 12px}
+.padgrip{flex:none;height:26px;margin:0 -12px 6px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+.padgrip span{width:72px;height:6px;border-radius:3px;background:var(--lead)}
+.padgrip:active span{background:var(--hot)}
+#padc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pad{overflow:hidden}
+.pad[hidden]{display:none!important}
+
 </style>
 </head>
 <body>
@@ -1345,7 +1354,7 @@ tr:first-child td{border-top:0}
     <button class="undo" id="undo" disabled aria-label="Nothing to undo"><svg class="ic"><use href="#i-undo"/></svg><span class="ut"><b>Undo</b><small id="undomsg" aria-live="polite">Changes show here</small></span></button>
    </header>
    <div class="pbody" id="pbody"></div>
-   <div class="pad" id="pad" hidden></div>
+   <div class="pad" id="pad" hidden><div class="padgrip" role="separator" aria-label="Drag to resize the roll tray. Double-tap to reset." title="Drag to resize · double-tap to reset"><span></span></div><div id="padc"></div></div>
   </main>
 
   <main class="pane shop" id="shopPane" aria-label="Shop"><header class="phead shophead" id="shophead"><h2>Shop</h2></header><div class="pbody" id="shopBody"></div></main>
@@ -3115,6 +3124,17 @@ pbody.addEventListener('pointermove', e=>{ if(!grip) return; const h = Math.roun
  grip.hr.style.height = h + 'px'; grip.hr.classList.add('sized'); grip.cur = h; });
 const gripEnd = ()=>{ if(!grip) return; grip.gr.classList.remove('on'); if(grip.cur!==undefined) K.store.set('hstrip', Math.max(1, grip.cur)); grip = null; };
 pbody.addEventListener('pointerup', gripEnd); pbody.addEventListener('pointercancel', gripEnd);
+/* drag the bar on top of the roll tray to make it taller or shorter; remembered */
+{ const pad = $('pad'); let pg = null, lastPadTap = 0;
+  const applyPadH = () => { const v = +K.store.get('padh', 0); pad.style.height = v > 0 ? v + 'px' : ''; pad.style.maxHeight = v > 0 ? 'none' : ''; };
+  applyPadH();
+  pad.addEventListener('pointerdown', e=>{ const g = e.target.closest('.padgrip'); if(!g) return; const now = Date.now();
+   if(now - lastPadTap < 350){ K.store.set('padh', 0); applyPadH(); lastPadTap = 0; return; } lastPadTap = now;
+   e.preventDefault(); g.setPointerCapture(e.pointerId); const box = pad.parentElement.getBoundingClientRect();
+   pg = {y:e.clientY, h:pad.getBoundingClientRect().height, max: box.height - 60}; });
+  pad.addEventListener('pointermove', e=>{ if(!pg) return; const h = Math.round(Math.max(140, Math.min(pg.max, pg.h - (e.clientY - pg.y)))); pad.style.height = h + 'px'; pad.style.maxHeight = 'none'; pg.cur = h; });
+  const end = ()=>{ if(!pg) return; if(pg.cur) K.store.set('padh', pg.cur); pg = null; };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); }
 /* hold and drag ≡ to change the marching order */
 let mdrag = null;
 pbody.addEventListener('pointerdown', e=>{ const g = e.target.closest('.mgrip'); if(!g) return;
@@ -3144,7 +3164,7 @@ function render(){
  lastSub = sub;
  S.heroes.forEach(h=>prevLife[h.id] = h.life); S.enc.g.forEach((g,j)=>prevHit[j] = g.hit);
  if(sub==='heroes'){ const on = pbody.querySelector('.htab[aria-pressed=true]'); if(on) on.scrollIntoView({block:'nearest', inline:'nearest'}); }
- renderPad(); renderShop(); K.markCur();
+ renderPad(); if(padTop){ const pc = $('padc'); if(pc) pc.scrollTop = 0; padTop = false; } renderShop(); K.markCur();
 }
 let psT = 0;
 function rememberScroll(){ clearTimeout(psT); psT = setTimeout(()=>{ scrollMem[sub] = sub==='fight' ? ($('foes') ? $('foes').scrollTop : 0) : pbody.scrollTop; K.store.set('pscroll', scrollMem); }, 250); }
@@ -3153,9 +3173,9 @@ $('subtabs').addEventListener('click', e=>{ const b = e.target.closest('.sub'); 
 function goHero(id){ HID = id; K.store.set('hid', id); sub = 'heroes'; K.store.set('psub', sub); render(); }
 
 /* attack-total pad */
-let padMode = 'atk', padHero = '', padDice = [], padTyped = false, padSpell = -1, padSleep = 0;
+let padTop = false; let padMode = 'atk', padHero = '', padDice = [], padTyped = false, padSpell = -1, padSleep = 0;
 const DIEX = [[6,6],[8,7],[10,8],[12,9],[20,10]];
-function openPad(j, mode){ padFor = j; padMode = mode; padDice = []; padTyped = false; padSpell = -1; padSleep = 0; renderPad(); }
+function openPad(j, mode){ padTop = true; padFor = j; padMode = mode; padDice = []; padTyped = false; padSpell = -1; padSleep = 0; renderPad(); }
 let healFrom = '', healDie = 0;
 function openHeal(hid){ healFrom = hid; healDie = 0; padFor = -1; renderHeal(); }
 function renderHeal(){
@@ -3164,7 +3184,7 @@ function renderHeal(){
  const u = (h.uses||[]).find(x=>x.name==='Healing'), holy = carries(h,'Holy symbol of healing'), bon = h.lvl + (holy?2:0);
  pad.hidden = false;
  const head = `<div class="row"><h3>${esc(who(h))}: Healing prayer</h3><button class="ibtn" data-hx aria-label="Close">${ico('x')}</button></div>`;
- if(!u || u.left<=0){ pad.innerHTML = head + `<div class="alert">No Healing prayers left this adventure.</div>`; return; }
+ if(!u || u.left<=0){ $('padc').innerHTML = head + `<div class="alert">No Healing prayers left this adventure.</div>`; return; }
  const bd = `<div class="pbd"><div class="bdl"><span>Roll</span><b>d6</b></div><div class="bdl"><span>Cleric +L</span><b>+${h.lvl}</b></div>${holy?'<div class="bdl"><span>Holy symbol of healing</span><b>+2</b></div>':''}<div class="bdl ptot"><span>Heals</span><b>d6 +${bon}</b></div>
   <div class="say">1 turn, no free hand needed. ${u.left} of ${u.max} prayers left this adventure. Nobody goes above their max Life. ${ref(28,'p.28')}</div></div>`;
  let roll = '';
@@ -3173,7 +3193,7 @@ function renderHeal(){
   roll = `<div class="pres">${healDie} on the die + ${bon} = <b>${tot}</b> Life.</div><div class="lbl">Heal who?</div>
    <div class="pwho">${alive.map(x=>{ const gain = Math.min(tot, x.max - x.life); return `<button class="buyer hcx" data-hto="${x.id}"${hc(x)} ${gain?'':'disabled'}><b>${esc(who(x))}</b><span>${x.life}/${x.max}${gain?` → ${x.life+gain}`:' full'}</span></button>`; }).join('')}</div>
    <div class="row"><button class="btn sm" data-hface="0">Roll again</button></div>`; }
- pad.innerHTML = head + `<div class="pgrid">${bd}<div class="proll">${roll}</div></div>`;
+ $('padc').innerHTML = head + `<div class="pgrid">${bd}<div class="proll">${roll}</div></div>`;
 }
 function renderPad(){
  if(healFrom){ renderHeal(); return; }
@@ -3189,7 +3209,7 @@ function renderPad(){
  let h = byId(padHero); if(!h || h.life<=0 || !can(h)){ h = alive.find(can) || h || alive[0]; padHero = h ? h.id : ''; }
  pad.hidden = false;
  const head = `<div class="row"><h3>${atk?'Attack':'Defend against'} ${fname} <span class="mono">L${L0}</span></h3><button class="ibtn" data-padx aria-label="Close">${ico('x')}</button></div>`;
- if(!h){ pad.innerHTML = head + `<div class="say">No one is standing.</div>`; return; }
+ if(!h){ $('padc').innerHTML = head + `<div class="say">No one is standing.</div>`; return; }
  const s = stats(h), die = tierDie(h), mw = atk && (()=>{ const m = worn(h,'main'); return m && gbase(m)==='Masterwork weapon'; })(), [dmax, dex0] = DIEX[tierH(h)-1], dex = dex0 - (mw?1:0), bon = atk ? s.atk : s.def, list = atk ? s.A : s.D;
  const target = atk ? L0 : L0+1, need = target - bon;
  const needTxt = need<=2 ? `2+ on the ${die} (only a 1 fails)` : need<=dmax ? `${need}+ on the ${die}` : `more than a ${die} can show: you need an explosion (${dex}+) and then the rest`;
@@ -3241,9 +3261,9 @@ function renderPad(){
     ${needSleep ? `<div class="numpad pfaces">${[1,2,3,4,5,6].map(f=>`<button data-psl="${f}">${f}</button>`).join('')}</div>` : `<div class="row"><button class="btn solid" data-papply="${kk}">${kk ? (sp==='Sleep' ? `Mark ${kk} asleep (out of the fight)` : `Mark ${kk} ${major?'damage':(kk===1?'kill':'kills')}`) : 'Spell wasted'}</button><button class="btn" data-preset>Roll again</button></div>`}`; }
  }
  const blocked = !alive.some(can);
- if(blocked){ pad.innerHTML = head + `<div class="alert">${atk ? (corr ? 'Every hero who can attack has acted: in a corridor only 2 heroes fight in melee (the rest can only shoot or cast).' : 'Every hero has already acted this round.') : (dd>=T ? `All ${T} of the foes' attacks have been defended this round.` : 'In a corridor only the 2 front heroes defend, and they’ve taken all they can.')} Tap <b>Next round</b> when you're ready.${atk ? ' To fix a mistake, tap a hero’s name in the round box to change who has acted.' : ' To fix a mistake, use Undo.'}</div><div class="row" style="margin-top:8px"><button class="btn solid" data-prnext>Next round</button></div>`; return; }
+ if(blocked){ $('padc').innerHTML = head + `<div class="alert">${atk ? (corr ? 'Every hero who can attack has acted: in a corridor only 2 heroes fight in melee (the rest can only shoot or cast).' : 'Every hero has already acted this round.') : (dd>=T ? `All ${T} of the foes' attacks have been defended this round.` : 'In a corridor only the 2 front heroes defend, and they’ve taken all they can.')} Tap <b>Next round</b> when you're ready.${atk ? ' To fix a mistake, tap a hero’s name in the round box to change who has acted.' : ' To fix a mistake, use Undo.'}</div><div class="row" style="margin-top:8px"><button class="btn solid" data-prnext>Next round</button></div>`; return; }
  const cwarn = corr ? `<div class="say cwarn">In a corridor: ${atk ? `only marching positions 1 and 2 (${S.heroes.filter(isFront).map(x=>esc(who_(x))).join(' and ')}) fight in melee; anyone can shoot or cast. ${noMelee?'<b>This hero is at the back: shoot or cast only.</b>':''}` : `at most 2 foes attack, ${R.rear ? 'they ambushed you from behind, so positions 3 and 4 defend.' : `and only positions 1 and 2 (${S.heroes.filter(isFront).map(x=>esc(who_(x))).join(' and ')}) defend. If Wandering Monsters sneak up from behind, tick “Ambushed from behind” in the round box.`}`} ${ref(95,'p.95')}</div>` : '';
- pad.innerHTML = head + who + cwarn + acts + `<div class="pgrid">${bdX}<div class="proll">${rollX}${typedX}</div></div>`;
+ $('padc').innerHTML = head + who + cwarn + acts + `<div class="pgrid">${bdX}<div class="proll">${rollX}${typedX}</div></div>`;
 }
 function who_(x){ return who(x); }
 function applyTotal(tot){
