@@ -2843,13 +2843,13 @@ function fightHTML(){
    ${(()=>{ const X = xs(), t = xtile(); return t ? `<div class="ftile"><span class="lbl">You’re in</span> <b>${t.start?'the starting tile':`tile ${X.cur} · ${t.kind==='corr'?'corridor':'room'}`}</b><button class="btn sm" data-xtoexplore>Explore →</button></div>` : ''; })()}
    ${ctxHTML()}
    ${roundHTML()}
-   ${G.length ? G.map(gHTML).join('') : `<p class="hint">Rolled foes on Tile Content? Add them below, then mark kills and damage as you roll by hand. Next Major Foe: Final Boss check d6 + ${S.p.major}.</p>`}
+   ${G.length ? G.map(gHTML).join('') : `<div class="xcard"><h3>No fight right now</h3><div class="say">Foes come from the tile you’re on: roll its contents in Explore and tap <b>Fight: add…</b> there. Next Major Foe: Final Boss check d6 + ${S.p.major}.</div><div class="row"><button class="btn solid" data-xtoexplore>Go to Explore →</button></div></div>`}
   </div>
   ${xpGive()}
   <div class="hgrip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the party strip. Double-tap to reset." title="Drag to resize · double-tap to reset"><em>Marching order</em><span></span><em>${corrNow()?'Corridor: 1–2 fight':'Drag ≡ to reorder'}</em></div>
   <div class="hrows${stripH()?' sized':''}" role="group" aria-label="Heroes' Life"${stripH()?` style="height:${stripH()}px"`:''}>${S.heroes.map(hrow).join('')}</div>
   <div class="facts">
-   <button class="btn sm addc" data-cat="v" data-add="v">+ Vermin</button><button class="btn sm addc" data-cat="m" data-add="m">+ Minions</button><button class="btn sm addc" data-cat="w" data-add="w">+ Weird</button><button class="btn sm addc" data-cat="b" data-add="b">+ Boss</button>
+
    ${G.length ? `<div class="end"><button class="btn solid" data-won>Won the fight</button><button class="btn" data-end>${ico('door')}Fled or avoided</button></div>` : ''}
   </div>
  </div>`;
