@@ -965,6 +965,11 @@ tr:first-child td{border-top:0}
 .xend{border-color:var(--s-roll)}
 .xstep.rest .xroll{border-left:5px solid var(--hc,var(--rule));padding-left:8px}
 
+.shave{border:2px solid var(--hc,var(--rule));border-left-width:6px;padding:8px 12px;margin:10px 0}
+.shave h3{font:900 italic 20px var(--f-disp);text-transform:uppercase;margin:0 0 4px;color:var(--hct)}
+.sown.on{background:var(--paper2)}
+.eqb{display:inline-block;font:800 11px var(--f-disp);text-transform:uppercase;padding:1px 6px;margin-right:6px;background:var(--hc,var(--ink));color:#0B0B0C}
+
 </style>
 </head>
 <body>
@@ -3492,6 +3497,13 @@ function renderShop(){
  el.innerHTML = `<section class="shopsec">
   <h2>Buying for</h2><div class="buyers">${buyers}</div>
   <div class="purse2"><span class="lbl">${esc(who(h))} has</span><span class="gbig">${g}<small>gp</small></span></div>
+  ${(()=>{ const eq = h.eq || eqFor(h.cls), gear = h.gear||[];
+   const rows = gear.map((it,k)=>{ const on = slotOf(it) && isOn(h,it), sl = slotOf(it), sp = sellOf(h,it);
+    const badge = on ? `<span class="eqb">${sl==='armor'?'Worn':sl==='shield'?'Shield up':sl==='ring'?'Worn':'In hand'}</span>` : '';
+    return `<div class="srow2 sown${on?' on':''}"><div class="sname"><b>${esc(it.n)}${it.q>1?` ×${it.q}`:''}</b><span>${badge}${it.v?`Worth ${it.v}gp`:''}${it.cm?` · ${it.ch}/${it.cm} charges`:''}</span></div><button class="btn sm" data-ssell="${k}">${sp?`Sell ${sp}gp`:'Drop'}</button></div>`; }).join('');
+   return `<div class="shave hcx"${hc(h)}><h3>${esc(who(h))} carries</h3>
+    <div class="say">Equipped: <b>${esc(eq.main||'nothing')}</b> in hand · <b>${esc(eq.armor && eq.armor!=='None' ? eq.armor : 'no armor')}</b>${eq.shield?' · <b>shield</b>':''}</div>
+    ${rows || '<p class="hint">Nothing in their pack.</p>'}</div>`; })()}
   <p class="hint">Prices from the Equipment chapter ${ref(81,'p.81')}. Selling returns half the price.</p>
   ${list}
   <h2>Who carries what</h2><p class="hint">Use “give…” to hand an item to another hero, or sell it.</p>${carry}
@@ -3500,6 +3512,8 @@ function renderShop(){
 }
 $('shopPane').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b || b.classList.contains('ref')) return;
  if(b.dataset.buyer){ shopFor = b.dataset.buyer; renderShop(); return; }
+ if(b.dataset.ssell!==undefined){ const h = byId(shopFor), k = +b.dataset.ssell, gg = h && h.gear[k]; if(!gg) return; const pr = sellOf(h, gg), was = isOn(h, gg);
+   if(pr) h.gold = goldOf(h) + pr; if(--gg.q<=0){ h.gear.splice(k,1); afterRemove(h, gg, was); } render(); commit(pr ? `${who(h)} sold ${gg.n} for ${pr}gp` : `${who(h)} dropped ${gg.n}`); return; }
  if(b.dataset.buy){ const h = byId(shopFor), nm = b.dataset.buy, pr = PRICE[nm]; if(!h || goldOf(h) < pr) return; h.gold = goldOf(h) - pr; const ng = addGear(h, nm), em = autoEquip(h, ng); vib(); render(); commit(`${who(h)} bought ${nm}${em} · ${goldOf(h)}gp left`); }
 });
 $('shopPane').addEventListener('change', e=>{ const t = e.target; if(!t.dataset.mv || !t.value) return;

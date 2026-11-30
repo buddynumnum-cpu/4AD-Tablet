@@ -1,6 +1,6 @@
 // 4AD Tablet offline layer: everything the app needs is cached on install, so it opens with no internet.
 // A new version arrives the next time the app is opened online; it takes over on the following open.
-const VERSION = '0426e1693c';
+const VERSION = '62788f03a0';
 const CACHE = '4ad-tablet-' + VERSION;
 const FILES = ['./', 'index.html', 'pdf.min.js', 'pdf.worker.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
