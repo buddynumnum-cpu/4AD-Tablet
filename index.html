@@ -973,6 +973,8 @@ tr:first-child td{border-top:0}
 .csec.inv{border:2px solid var(--hc,var(--rule));border-left-width:6px;padding:8px 12px}
 .csec.inv .csh .lbl:first-child{font-size:15px}
 
+.ctag{font:800 15px var(--f-disp);text-transform:uppercase;padding:2px 8px;border:2px solid var(--rule)}
+
 </style>
 </head>
 <body>
@@ -2808,7 +2810,8 @@ function exitHTML(X){
 /* ---------- combat rounds: one action per hero, and the right number of Defense rolls ---------- */
 const NOATK = Object.keys(REACT).filter(r=>REACT[r][0]==='none');
 function rnd(){ S.enc.round = S.enc.round || {n:1, acted:{}, def:{}}; return S.enc.round; }
-function corrNow(){ const R = rnd(); if(R.corr!==undefined) return R.corr; const t = xtile(); return !!(t && t.kind==='corr'); }
+function corrNow(){ const t = xtile(); return !!(t && t.kind==='corr'); }
+function corrTag(){ const X = xs(), t = xtile(); if(!t) return ''; return `<span class="ctag">${t.kind==='corr' ? 'Corridor' : 'Room'} <span class="lbl">(${t.start?'starting tile':'tile '+X.cur}, set in Explore)</span></span>`; }
 function foeAtk(){ const R = rnd(), list = [], odd = [];
  S.enc.g.filter(g=>(g.mon||g.custom) && g.hit<g.n && !g.fled && !['none','win'].includes(reactKind(g))).forEach(g=>{
   if(isMajor(g)){ const a = String(monX(g).a || '1'); let k = /^\d+$/.test(a) ? +a : 1; if(!/^\d+$/.test(a)) odd.push(`${g.name||TNAME[g.t]}: ${a}`); if(g.boss) k++; if(k>0) list.push({k}); }
@@ -2825,7 +2828,7 @@ function roundHTML(){
  const defs = alive.map(x=>`<span class="rdef hcx"${hc(x)}><b>${esc(who(x))}</b> ${R.def[x.id]||0}/${defCap(x)}</span>`).join('');
  const split = T===0 ? 'None of these foes are attacking.' : corrNow() ? 'In a corridor, at most 2 foes attack, and only heroes in positions 1 and 2.' : T<H ? `Fewer attacks than heroes: each attack goes to a different hero, you choose who.` : T===H ? 'One attack on each hero.' : `Each hero defends ${Math.floor(T/H)}; ${T%H ? `${T%H} extra attack${T%H>1?'s go':' goes'} to heroes of your choice (foes that hate a class pick it).` : 'no extras.'}`;
  return `<div class="round">
-  <div class="rhd"><b>Round ${R.n}</b><label class="chk"><input type="checkbox" data-rcorr${corrNow()?' checked':''}> In a corridor${rnd().corr===undefined && xtile() ? ' <span class="lbl">(from the tile)</span>' : ''}</label>${corrNow()?`<label class="chk"><input type="checkbox" data-rrear${R.rear?' checked':''}> Ambushed from behind</label>`:''}<span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
+  <div class="rhd"><b>Round ${R.n}</b>${corrTag()}${corrNow()?`<label class="chk"><input type="checkbox" data-rrear${R.rear?' checked':''}> Ambushed from behind</label>`:''}<span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
   ${R.n===1 && foesFirst() ? `<div class="say ffirst"><b>Foes go first this turn:</b> make your Defense rolls, then attack.</div>` : R.n===1 && S.enc.g.some(g=>g.start==='attack' || reactKind(g)==='yours') ? `<div class="say ffirst"><b>You go first:</b> ranged attacks and spells, then melee, then the foes.</div>` : ''}
   <div class="rrow"><span class="lbl">Heroes act (${Object.keys(R.acted).filter(k=>alive.some(x=>x.id===k)).length}/${alive.length})</span>${acts}</div>
   ${alive.filter(x=>(x.uses||[]).some(u=>u.name==='Healing')).map(x=>{ const u = x.uses.find(y=>y.name==='Healing'); return `<div class="rrow"><button class="btn sm hcb" data-hid="${x.id}" data-healgo${hc(x)} ${u.left>0&&!R.acted[x.id]?'':'disabled'}>${esc(who(x))}: cast Healing (${u.left} left)…</button></div>`; }).join('')}
