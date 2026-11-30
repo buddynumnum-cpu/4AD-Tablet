@@ -991,6 +991,8 @@ tr:first-child td{border-top:0}
 .xshape .lbl{flex:1 1 260px}
 .xd66{width:4.2em;font:inherit;font-size:1.15em;text-align:center;padding:6px 4px;background:transparent;color:inherit;border:2px solid var(--rule);min-height:40px}
 
+.xhd .xdel{margin-left:auto}
+
 </style>
 </head>
 <body>
@@ -2712,7 +2714,7 @@ function exploreHTML(){
  if(!t) body = `<div class="xcard"><h3>Start the adventure</h3><div class="xres big">Map: a grid of <b>20 × 28 squares</b> ${ref(104,'p.104')}</div><div class="say">Mark out the grid on your graph paper first. If you fill it without finding the Final Boss, it’s waiting in the last tile (p.105). Then roll d6 on the starting tile table ${ref(149,'p.149')} and draw it at the bottom of your grid. The first tile has no contents roll. Then tap <b>New tile</b> each time you walk into a new room or corridor.</div><div class="row"><button class="btn solid" data-xnew="start">I drew the starting tile</button></div></div>`;
  else if(t.start) body = `<div class="xcard"><h3>Starting tile</h3><div class="say">No contents roll here. Pick an exit and tap <b>New tile</b>.</div></div>`;
  else body = `<div class="xcard">
-  <div class="row xhd"><h3>Tile ${X.cur}</h3><label class="clsf"><span class="lbl">This tile is a</span><select data-xkind aria-label="Room or corridor"><option value="room"${t.kind==='room'?' selected':''}>Room</option><option value="corr"${t.kind==='corr'?' selected':''}>Corridor (marked C)</option></select></label></div>
+  <div class="row xhd"><h3>Tile ${X.cur}</h3><label class="clsf"><span class="lbl">This tile is a</span><select data-xkind aria-label="Room or corridor"><option value="room"${t.kind==='room'?' selected':''}>Room</option><option value="corr"${t.kind==='corr'?' selected':''}>Corridor (marked C)</option></select></label>${X.cur===X.tiles.length-1 && !S.enc.g.some(g=>g.tile===X.cur) ? `<button class="btn sm xdel" data-xdel>Remove tile</button>` : ''}</div>
   <div class="xroll xshape"><span class="lbl">Roll d66 for its shape and draw it ${ref(149,'p.149–151')}. Tiles marked C are corridors.</span><input class="xd66" data-xshape inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${esc(t.r.d66||'')}" placeholder="d66" aria-label="Shape roll (d66), optional"></div>
   ${xsel('c', t.r.c, `Roll 2d6 on the Tile Content Table: what’s in this ${t.kind==='corr'?'corridor':'room'}?`, CONTENT_N, 'Look it up…')}<div class="say">Tile Content Table ${ref(152,'p.152')}. Rooms and corridors read different columns.</div>
   ${xcontent(t)}
@@ -2739,6 +2741,7 @@ function exploreClick(d){
  if(d.xgo!==undefined){ X.cur = +d.xgo; return null; }
  if('xback' in d){ X.back = true; X.done = false; setTimeout(()=>{ const c = document.querySelector('.xback'); if(c) c.scrollIntoView({block:'start', behavior:'smooth'}); }, 30); return null; }
  if('xbackx' in d){ X.back = undefined; return null; }
+ if('xdel' in d){ const n = X.tiles.length-1; if(n<1 || X.cur!==n || S.enc.g.some(g=>g.tile===n)) return undefined; X.tiles.pop(); X.cur = n-1; X.back = undefined; return `Removed tile ${n}`; }
  if('xclear' in d){ X.tiles = []; X.cur = -1; X.back = undefined; return 'Cleared the map log'; }
  if(d.xd){ const k = d.xd, min = +d.min, max = +d.max, cur = t && t.r[k];
   const v = (cur===undefined||cur===null||cur==='') ? (+d.d>0 ? min : max) : clamp(+cur + +d.d, min, max);
