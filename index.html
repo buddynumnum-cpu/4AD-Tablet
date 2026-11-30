@@ -936,6 +936,10 @@ tr:first-child td{border-top:0}
 .xfight ul{margin:4px 0 0;padding:0;list-style:none}
 .xf{padding:3px 0 3px 10px;border-left:4px solid var(--cat,var(--rule));margin:3px 0}
 
+.ftile{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:16px}
+.ftile b{font:800 17px var(--f-disp);text-transform:uppercase}
+.xback{border-color:var(--s-turn)}
+
 </style>
 </head>
 <body>
@@ -2598,6 +2602,7 @@ function exploreHTML(){
   ${xsel('c', t.r.c, `Roll 2d6 on the Tile Content Table: what’s in this ${t.kind==='corr'?'corridor':'room'}?`, CONTENT_N, 'Look it up…')}<div class="say">Tile Content Table ${ref(152,'p.152')}. Rooms and corridors read different columns.</div>
   ${xcontent(t)}
   ${xfights(t, X.cur)}
+  ${(t.passes||[]).filter(p=>p.res).length ? `<div class="say">Walked back through: ${t.passes.filter(p=>p.res).map(p=>p.res==='safe'?'safe':'Wandering Monsters').join(', ')}.</div>` : ''}
  </div>`;
  const log = X.tiles.map((x,i)=>{ if(x.start) return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>Start</b></button>`;
   const lab = x.r.c ? CLAB[x.r.c] || x.r.c : 'not rolled';
@@ -2605,8 +2610,8 @@ function exploreHTML(){
  return `<div class="explore">
   <div class="encline"><h2>Explore</h2><select data-encenv aria-label="Environment">${envs.map(([k,l])=>`<option value="${k}"${k===ev?' selected':''}>${l}</option>`).join('')}</select></div>
   ${ev==='x'?'<p class="hint">Fiendish Foes use the dungeon tables here; foes come from the Fiendish Foes tables.</p>':''}
-  <div class="row xtop"><button class="btn solid" data-xnew="1" ${X.tiles.length?'':'hidden'}>New tile</button><button class="btn" data-xback>Going back through a tile…</button>${X.tiles.length?'<span class="grow"></span><button class="btn sm redp" data-xclear>Clear map log</button>':''}</div>
-  ${X.back!==undefined ? `<div class="xcard"><h3>Backtracking ${ref(104,'p.104')}</h3><div class="say">Each time you go back through a tile you’ve visited, roll d6. On a 1, Wandering Monsters attack.</div>${xsel('bk', X.back, 'Roll d6', [['safe','Safe (2–6)'],['wander','Wandering Monsters (1)']])}${X.back==='wander' ? xwander({r:X.br||{}, fought:{}, kind:'room'}, 'bw') : X.back==='safe' ? '<div class="xres">Safe. Keep going.</div>' : ''}<div class="row"><button class="btn sm" data-xbackx>Done</button></div></div>` : ''}
+  <div class="row xtop"><button class="btn solid" data-xnew="1" ${X.tiles.length?'':'hidden'}>New tile</button><button class="btn" data-xback ${X.tiles.length>1?'':'hidden'}>Walk back through a tile…</button>${X.tiles.length?'<span class="grow"></span><button class="btn sm redp" data-xclear>Clear map log</button>':''}</div>
+  ${X.back ? backHTML(X) : ''}
   ${body}
   ${X.tiles.length ? `<h3 class="xlogh">Tiles this adventure</h3><div class="xlogs">${log}</div>` : ''}
  </div>`;
@@ -2615,7 +2620,7 @@ function exploreClick(d){
  const X = xs(), t = xtile();
  if(d.xnew){ X.tiles.push(d.xnew==='start' ? {start:true, r:{}} : {kind:'room', r:{}, fought:{}}); X.cur = X.tiles.length-1; X.back = undefined; return d.xnew==='start' ? 'Starting tile drawn' : `Tile ${X.cur}`; }
  if(d.xgo!==undefined){ X.cur = +d.xgo; return null; }
- if('xback' in d){ X.back = null; X.br = {}; return null; }
+ if('xback' in d){ X.back = true; return null; }
  if('xbackx' in d){ X.back = undefined; return null; }
  if('xclear' in d){ X.tiles = []; X.cur = -1; X.back = undefined; return 'Cleared the map log'; }
  if(d.xd){ const k = d.xd, min = +d.min, max = +d.max, cur = t && t.r[k];
@@ -2628,8 +2633,8 @@ function exploreClick(d){
  return undefined;
 }
 function xset(k, v){ const X = xs(), t = xtile();
- if(k==='bk'){ X.back = v; return; }
- if(k.startsWith('bw')){ X.br = X.br || {}; X.br[k] = v; return; }
+ if(k==='bt'){ const i = +v; if(X.tiles[i]){ X.cur = i; const tt = X.tiles[i]; tt.passes = tt.passes || []; tt.passes.push({res:''}); } return; }
+ if(k==='bk'){ const tt = xtile(); if(tt && tt.passes && tt.passes.length) tt.passes[tt.passes.length-1].res = v; return; }
  if(t) t.r[k] = v; }
 
 /* fights started from a tile are written back to that tile */
@@ -2648,26 +2653,36 @@ function xfights(t, i){ const live = S.enc.g.filter(g=>g.tile===i), past = t.fig
  if(live.length) o += `<div class="xfight live"><div class="xfres">In progress (round ${(S.enc.round||{}).n||1}) <button class="btn sm" data-xtofight>Go to the fight →</button></div><ul>${live.map(g=>foeLine({name:g.name||TNAME[g.t], t:g.t, n:g.n, hit:g.hit, fled:g.fled, L:g.L, boss:g.boss, react:g.react})).join('')}</ul></div>`;
  return o + '</div>'; }
 
+/* walking back through an explored tile: pick its number, roll for wanderers there */
+function backHTML(X){ const t = xtile(), pass = t && t.passes && t.passes[t.passes.length-1];
+ const opts = X.tiles.map((x,i)=>x.start ? [i, 'Start'] : [i, `${i} · ${x.kind==='corr'?'Corridor':'Room'} · ${CLAB[x.r.c]||'not rolled'}`]);
+ let o = `<div class="xcard xback"><h3>Walk back ${ref(104,'p.104')}</h3><div class="say">For each explored tile you walk back through, pick it here and roll d6. On a 1, Wandering Monsters attack, right there.</div>
+  <div class="xroll"><span class="lbl">Which tile are you walking through?</span><select data-xsel="bt" aria-label="Tile"><option value="">Pick a tile…</option>${opts.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select></div>`;
+ if(pass){ o += `<div class="say">Now in tile <b>${X.cur===0&&t.start?'Start':X.cur}</b>${t.kind==='corr'?' (corridor)':''}.</div>${xsel('bk', pass.res, 'Roll d6', [['safe','Safe (2–6)'],['wander','Wandering Monsters (1)']])}`;
+  if(pass.res==='wander') o += xwander(t, 'bw'+(t.passes.length-1)); else if(pass.res==='safe') o += '<div class="xres">Safe. Pick the next tile, or tap Done.</div>'; }
+ return o + `<div class="row"><button class="btn sm" data-xbackx>Done</button></div></div>`; }
+
 /* ---------- combat rounds: one action per hero, and the right number of Defense rolls ---------- */
 const NOATK = ['Peaceful','Ignore','Flee','Bribe paid','Quest','Offer food and rest'];
-function rnd(){ S.enc.round = S.enc.round || {n:1, acted:{}, def:{}, corr:false}; return S.enc.round; }
+function rnd(){ S.enc.round = S.enc.round || {n:1, acted:{}, def:{}}; return S.enc.round; }
+function corrNow(){ const R = rnd(); if(R.corr!==undefined) return R.corr; const t = xtile(); return !!(t && t.kind==='corr'); }
 function foeAtk(){ const R = rnd(), list = [], odd = [];
  S.enc.g.filter(g=>(g.mon||g.custom) && g.hit<g.n && !g.fled && !NOATK.includes(g.react)).forEach(g=>{
   if(isMajor(g)){ const a = String(monX(g).a || '1'); let k = /^\d+$/.test(a) ? +a : 1; if(!/^\d+$/.test(a)) odd.push(`${g.name||TNAME[g.t]}: ${a}`); if(g.boss) k++; if(k>0) list.push({k}); }
   else for(let i=0;i<g.n-g.hit;i++) list.push({k:1}); });
- const use = R.corr ? list.sort((a,b)=>b.k-a.k).slice(0,2) : list;
+ const use = corrNow() ? list.sort((a,b)=>b.k-a.k).slice(0,2) : list;
  return {T: use.reduce((t,x)=>t+x.k,0), foes: use.length, odd}; }
 function defCap(h){ const R = rnd(), {T} = foeAtk(), H = S.heroes.filter(x=>x.life>0).length || 1;
- if(R.corr) return T; return T<=H ? 1 : Math.ceil(T/H); }
+ if(corrNow()) return T; return T<=H ? 1 : Math.ceil(T/H); }
 const defDone = () => Object.values(rnd().def).reduce((a,b)=>a+b,0);
 function roundHTML(){
  const live = S.enc.g.some(g=>(g.mon||g.custom) && g.hit<g.n && !g.fled); if(!live) return '';
  const R = rnd(), alive = S.heroes.filter(x=>x.life>0), {T, odd} = foeAtk(), done = defDone(), H = alive.length || 1;
  const acts = alive.map(x=>`<button class="rchip hcx${R.acted[x.id]?' on':''}" data-ract="${x.id}"${hc(x)} aria-pressed="${!!R.acted[x.id]}" title="Tap to mark another action (spell, healing, switching weapons)">${R.acted[x.id]?ico('check'):''}<b>${esc(who(x))}</b></button>`).join('');
  const defs = alive.map(x=>`<span class="rdef hcx"${hc(x)}><b>${esc(who(x))}</b> ${R.def[x.id]||0}/${defCap(x)}</span>`).join('');
- const split = R.corr ? 'In a corridor, at most 2 foes attack, and only heroes in positions 1 and 2.' : T<H ? `Fewer attacks than heroes: each attack goes to a different hero, you choose who.` : T===H ? 'One attack on each hero.' : `Each hero defends ${Math.floor(T/H)}; ${T%H ? `${T%H} extra attack${T%H>1?'s go':' goes'} to heroes of your choice (foes that hate a class pick it).` : 'no extras.'}`;
+ const split = corrNow() ? 'In a corridor, at most 2 foes attack, and only heroes in positions 1 and 2.' : T<H ? `Fewer attacks than heroes: each attack goes to a different hero, you choose who.` : T===H ? 'One attack on each hero.' : `Each hero defends ${Math.floor(T/H)}; ${T%H ? `${T%H} extra attack${T%H>1?'s go':' goes'} to heroes of your choice (foes that hate a class pick it).` : 'no extras.'}`;
  return `<div class="round">
-  <div class="rhd"><b>Round ${R.n}</b><label class="chk"><input type="checkbox" data-rcorr${R.corr?' checked':''}> In a corridor</label><span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
+  <div class="rhd"><b>Round ${R.n}</b><label class="chk"><input type="checkbox" data-rcorr${corrNow()?' checked':''}> In a corridor${rnd().corr===undefined && xtile() ? ' <span class="lbl">(from the tile)</span>' : ''}</label><span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
   <div class="rrow"><span class="lbl">Heroes act (${Object.keys(R.acted).filter(k=>alive.some(x=>x.id===k)).length}/${alive.length})</span>${acts}</div>
   ${alive.filter(x=>(x.uses||[]).some(u=>u.name==='Healing')).map(x=>{ const u = x.uses.find(y=>y.name==='Healing'); return `<div class="rrow"><button class="btn sm hcb" data-hid="${x.id}" data-healgo${hc(x)} ${u.left>0&&!R.acted[x.id]?'':'disabled'}>${esc(who(x))}: cast Healing (${u.left} left)…</button></div>`; }).join('')}
   <div class="rrow"><span class="lbl">Foes' attacks: Defense rolls ${done}/${T}</span>${defs}</div>
@@ -2680,6 +2695,7 @@ function fightHTML(){
  return `<div class="fight${G.length?'':' nofoes'}"${lead?` data-cat="${lead.t}"`:''}>
   <div class="foes" id="foes">
    <div class="encline"><h2>Encounter</h2><select data-encenv aria-label="Environment">${envs.map(([k,l])=>`<option value="${k}"${k===ev?' selected':''}>${l}</option>`).join('')}</select></div>
+   ${(()=>{ const X = xs(), t = xtile(); return t ? `<div class="ftile"><span class="lbl">You’re in</span> <b>${t.start?'the starting tile':`tile ${X.cur} · ${t.kind==='corr'?'corridor':'room'}`}</b><button class="btn sm" data-xtoexplore>Explore →</button></div>` : ''; })()}
    ${ctxHTML()}
    ${roundHTML()}
    ${G.length ? G.map(gHTML).join('') : `<p class="hint">Rolled foes on Tile Content? Add them below, then mark kills and damage as you roll by hand. Next Major Foe: Final Boss check d6 + ${S.p.major}.</p>`}
@@ -2998,7 +3014,11 @@ function renderPad(){
  if(!g || sub!=='fight'){ pad.hidden = true; padFor = -1; return; }
  const L0 = effL(g), major = isMajor(g), fname = esc(g.name||TNAME[g.t]), atk = padMode==='atk', left = g.n - g.hit;
  const alive = S.heroes.filter(x=>x.life>0), R = rnd(), {T} = foeAtk(), dd = defDone();
- const can = x => atk ? !R.acted[x.id] : (dd < T && (R.def[x.id]||0) < defCap(x));
+ const corr = corrNow(), OFFS = ['Lightning','Fireball','Sleep'];
+ const meleeN = Object.keys(R.melee||{}).length, defN = Object.keys(R.def||{}).filter(k=>R.def[k]>0);
+ const hasSpell = x => (x.slots||[]).some(y=>!y.used && OFFS.includes(y.s));
+ const meleeOk = x => !corr || stats(x).ranged || (R.melee||{})[x.id] || meleeN < 2;
+ const can = x => atk ? (!R.acted[x.id] && (meleeOk(x) || hasSpell(x))) : (dd < T && (R.def[x.id]||0) < defCap(x) && (!corr || defN.includes(x.id) || defN.length < 2));
  let h = byId(padHero); if(!h || h.life<=0 || !can(h)){ h = alive.find(can) || h || alive[0]; padHero = h ? h.id : ''; }
  pad.hidden = false;
  const head = `<div class="row"><h3>${atk?'Attack':'Defend against'} ${fname} <span class="mono">L${L0}</span></h3><button class="ibtn" data-padx aria-label="Close">${ico('x')}</button></div>`;
@@ -3034,7 +3054,9 @@ function renderPad(){
  const OFF = ['Lightning','Fireball','Sleep'];
  const rdy = atk && h.slots ? h.slots.map((x,j)=>[x,j]).filter(([x])=>!x.used && OFF.includes(x.s)) : [];
  if(padSpell>=0 && !rdy.some(([,j])=>j===padSpell)) padSpell = -1;
- const acts = rdy.length ? `<div class="row pacts"><span class="lbl">Action</span><button class="btn sm${padSpell<0?' solid':''}" data-pspell="-1">Weapon</button>${rdy.map(([x,j])=>`<button class="btn sm${padSpell===j?' solid':''}" data-pspell="${j}">Cast ${x.s}</button>`).join('')}</div>` : '';
+ const noMelee = atk && !meleeOk(h);
+ if(noMelee && padSpell<0 && rdy.length) padSpell = rdy[0][1];
+ const acts = rdy.length ? `<div class="row pacts"><span class="lbl">Action</span><button class="btn sm${padSpell<0?' solid':''}" data-pspell="-1" ${noMelee?'disabled':''}>Weapon</button>${rdy.map(([x,j])=>`<button class="btn sm${padSpell===j?' solid':''}" data-pspell="${j}">Cast ${x.s}</button>`).join('')}</div>` : '';
  let bdX = bd, rollX = roll, typedX = typed;
  if(atk && padSpell>=0){ const sp = h.slots[padSpell].s, cr = rolls(h).find(r=>r.key==='cast') || {rows:[], notes:[], total:0}, sb = cr.total;
   const rule = sp==='Lightning' ? `Hits if the total reaches <b>${L0}</b>: ${major?'2 damage':'slays 1 foe'}.` : sp==='Fireball' ? (major ? `Hits if the total reaches <b>${L0}</b>: 1 damage.` : `Slays (total − ${L0}) foes, and at least 1 even if the roll fails.`) : `Works if the total reaches <b>${L0}</b>: ${major?'it falls asleep (subdue or slay it)':`d6 + ${h.lvl} of them fall asleep`}. Not on undead, elementals and other Unliving foes, most dragons, or L11+.`;
@@ -3052,13 +3074,14 @@ function renderPad(){
     ${needSleep ? `<div class="numpad pfaces">${[1,2,3,4,5,6].map(f=>`<button data-psl="${f}">${f}</button>`).join('')}</div>` : `<div class="row"><button class="btn solid" data-papply="${kk}">${kk ? (sp==='Sleep' ? `Mark ${kk} asleep (out of the fight)` : `Mark ${kk} ${major?'damage':(kk===1?'kill':'kills')}`) : 'Spell wasted'}</button><button class="btn" data-preset>Roll again</button></div>`}`; }
  }
  const blocked = !alive.some(can);
- if(blocked){ pad.innerHTML = head + `<div class="alert">${atk ? 'Every hero has already acted this round.' : `All ${T} of the foes' attacks have been defended this round.`} Tap <b>Next round</b> when you're ready.${atk ? ' To fix a mistake, tap a hero’s name in the round box to change who has acted.' : ' To fix a mistake, use Undo.'}</div><div class="row" style="margin-top:8px"><button class="btn solid" data-prnext>Next round</button></div>`; return; }
- pad.innerHTML = head + who + acts + `<div class="pgrid">${bdX}<div class="proll">${rollX}${typedX}</div></div>`;
+ if(blocked){ pad.innerHTML = head + `<div class="alert">${atk ? (corr ? 'Every hero who can attack has acted: in a corridor only 2 heroes fight in melee (the rest can only shoot or cast).' : 'Every hero has already acted this round.') : (dd>=T ? `All ${T} of the foes' attacks have been defended this round.` : 'In a corridor only the 2 front heroes defend, and they’ve taken all they can.')} Tap <b>Next round</b> when you're ready.${atk ? ' To fix a mistake, tap a hero’s name in the round box to change who has acted.' : ' To fix a mistake, use Undo.'}</div><div class="row" style="margin-top:8px"><button class="btn solid" data-prnext>Next round</button></div>`; return; }
+ const cwarn = corr ? `<div class="say cwarn">In a corridor: ${atk ? `only 2 heroes can fight in melee (${meleeN}/2 so far); anyone can use a ranged weapon or cast. ${noMelee?'<b>This hero can only cast or shoot this round.</b>':''}` : `at most 2 foes attack, so only 2 heroes defend (${defN.length}/2 so far).`} ${ref(95,'p.95')}</div>` : '';
+ pad.innerHTML = head + who + cwarn + acts + `<div class="pgrid">${bdX}<div class="proll">${rollX}${typedX}</div></div>`;
 }
 function who_(x){ return who(x); }
 function applyTotal(tot){
  const g = S.enc.g[padFor]; if(!g) return;
- const L0 = effL(g), d = tot>0 ? Math.floor(tot/L0) : 0; g.hit = Math.min(g.n, g.hit + d); { const hh = byId(padHero); if(hh) rnd().acted[hh.id] = true; }
+ const L0 = effL(g), d = tot>0 ? Math.floor(tot/L0) : 0; g.hit = Math.min(g.n, g.hit + d); { const hh = byId(padHero); if(hh){ const R = rnd(); R.acted[hh.id] = true; if(!stats(hh).ranged){ R.melee = R.melee || {}; R.melee[hh.id] = true; } } }
  const j = padFor; padFor = -1; render();
  if(d) commit(`${tot} ÷ L${L0} → ${d} ${isMajor(g)?'damage':(d===1?'kill':'kills')} on ${g.name||TNAME[g.t]}`);
  else note(tot ? `${tot} ÷ L${L0} → no ${isMajor(g)?'damage':'kills'}` : `Missed ${g.name||TNAME[g.t]}`);
@@ -3077,12 +3100,13 @@ $('pad').addEventListener('click', e=>{ const b = e.target.closest('button'); if
  if(d.pspell!==undefined){ padSpell = +d.pspell; padDice = []; padSleep = 0; renderPad(); return; }
  if(d.psl){ padSleep = +d.psl; vib(); renderPad(); return; }
  if(d.face){ padDice.push(+d.face); vib(); renderPad(); return; }
- if('prnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; padDice = []; render(); renderPad(); commit(`Round ${R.n}`); return; }
+ if('prnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; R.melee = {}; padDice = []; render(); renderPad(); commit(`Round ${R.n}`); return; }
  if('preset' in d){ padDice = []; padSleep = 0; renderPad(); return; }
  if('ptype' in d){ padTyped = true; renderPad(); return; }
  const g = S.enc.g[padFor], h = byId(padHero); if(!g) return;
  const fname = g.name||TNAME[g.t], eqs = padDice.join('+');
  if(d.papply!==undefined){ const k = +d.papply; g.hit = Math.min(g.n, g.hit + k); if(h) rnd().acted[h.id] = true;
+   if(h && padSpell<0 && !stats(h).ranged){ const R = rnd(); R.melee = R.melee || {}; R.melee[h.id] = true; }
    if(h && padSpell>=0 && h.slots && h.slots[padSpell]){ const sp = h.slots[padSpell].s; h.slots[padSpell].used = true; padFor = -1; padSpell = -1; render(); commit(`${who(h)} casts ${sp} (${eqs}): ${k ? `${k} ${sp==='Sleep'?'asleep':isMajor(g)?'damage':(k===1?'kill':'kills')}` : 'wasted'} on ${fname}`); return; }
    padFor = -1; render();
    if(k) commit(`${h?who(h):'Hero'} rolled ${eqs}: ${k} ${isMajor(g)?'damage':(k===1?'kill':'kills')} on ${fname}`); else commit(`${h?who(h):'Hero'} missed ${fname}`); return; }
@@ -3120,7 +3144,8 @@ function handle(b, d, h){
  if(d.gn){ g.counted = true; g.n = clamp(g.n + +d.gn, 1, 99); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
  if(d.mor){ g.morale = d.mor; g.fled = d.mor==='fled'; return g.fled ? `${g.name||'They'} fled` : `${g.name||'They'} stay and fight`; }
  if('healgo' in d && h){ openHeal(h.id); return undefined; }
- if('rnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; return `Round ${R.n}`; }
+ if('xtoexplore' in d){ sub = 'explore'; K.store.set('psub', sub); return null; }
+ if('rnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; R.melee = {}; return `Round ${R.n}`; }
  if(d.ract){ const R = rnd(); R.acted[d.ract] = !R.acted[d.ract]; if(!R.acted[d.ract]) delete R.acted[d.ract]; return `${who(byId(d.ract))}: ${R.acted[d.ract]?'acted':'not acted yet'}`; }
  if('hitpad' in d){ openPad(j,'atk'); return undefined; }
  if('defpad' in d){ openPad(j,'def'); return undefined; }
