@@ -958,6 +958,12 @@ tr:first-child td{border-top:0}
 .hrow.dragging{position:relative;z-index:3;background:var(--paper2);box-shadow:0 6px 18px rgba(0,0,0,.45),inset 6px 0 0 var(--hc);transition:none}
 .hrows .hrow{transition:transform 120ms ease}
 .hrows .hrow.dragging{transition:none}
+.gstart{margin:4px 0 10px;padding:6px 10px;border:2px dashed var(--rule)}
+.gstart .xroll{margin:6px 0}
+.ffirst{margin:6px 0;padding:6px 10px;border-left:5px solid var(--s-combat);background:var(--paper2);color:var(--ink)}
+.xexit{border-color:var(--s-combat)}
+.xend{border-color:var(--s-roll)}
+.xstep.rest .xroll{border-left:5px solid var(--hc,var(--rule));padding-left:8px}
 
 </style>
 </head>
@@ -2419,6 +2425,45 @@ function pickMon(g, name){
  if(isMajor(g)){ g.n = monLife(row[3], hcl); g.dice = ''; }
  else { g.dice = row[3]; g.counted = false; }
 }
+/* ---------- how an encounter begins: surprise, attack now, or Reactions (p.90, p.100–101, flowchart p.146) ---------- */
+const REACT = {
+ 'Fight':['fight','They attack, going first. They test Morale when reduced below half.'],
+ 'Fight to the death':['fight','They attack, going first, and never test Morale.'],
+ 'Bribe paid':['none','You paid the bribe in their entry: treat as Peaceful.'],
+ 'Bribe refused':['fight','You can’t or won’t pay: they attack, going first.'],
+ 'Blood offering given':['none','A living hero gives blood (loses 2 Life): they let you be.'],
+ 'Blood offering refused':['fight','No blood: they attack, going first.'],
+ 'Peaceful':['none','They won’t fight or help. You may pass through, but you can’t take their treasure. If you come back, they’re still peaceful.'],
+ 'Ignore':['none','They ignore you. You may pass but not take their treasure. One hero may try a Stealth Save to steal 1 item, gem or half their gold; if it fails, they fight, striking first.'],
+ 'Flee':['none','They vanish: no treasure. Each hero may make one last attack at +1 as they run.'],
+ 'Flee if outnumbered':['auto','Fewer of them than of you: they flee. Otherwise they fight, going first.'],
+ 'Offer food and rest':['none','Friends! Each hero may eat 1 Food and heal 1 Life. They’ll be gone if you return.'],
+ 'Puzzle solved':['none','One hero solved it (Save vs the puzzle’s L, or the foe’s L; wizards +L): they let you go.'],
+ 'Puzzle failed':['fight','Not solved (only one try): they attack, going first.'],
+ 'Quest':['none','Accept and roll on the Quest Table (p.162); complete it for an Epic Reward. Refuse and they leave.'],
+ 'Magic challenge won':['win','Your caster beat them (spellcasting roll vs their L): they walk away, you take their treasure, and it counts as a defeat for XP.'],
+ 'Magic challenge lost or refused':['fight','The caster loses 1 Level if they lost. They fight.'],
+ 'Trade information':['none','Sell each Clue’s information for 25gp (you keep the Clues) and/or buy 1 Clue for 100gp.'],
+ 'Capture':['fight','They use non-lethal attacks: a hero brought to 0 Life is carried off to their hideout instead of dying (see p.101).'],
+ 'Trial of champions':['fight','A duel of champions for d6 turns, no magic or ranged. Win and they let you pass; lose and leave, or they fight at +1 L.']
+};
+const reactKind = g => { const r = REACT[g.react]; if(!r) return ''; if(r[0]!=='auto') return r[0]; const foes = S.enc.g.filter(x=>x.hit<x.n && !x.fled).reduce((t,x)=>t + (isMajor(x)?1:x.n-x.hit), 0), pcs = S.heroes.filter(x=>x.life>0).length; return foes < pcs ? 'none' : 'fight'; };
+const foesFirst = () => S.enc.g.some(g=>g.hit<g.n && !g.fled && (g.start==='surprise' || (['fight'].includes(reactKind(g)) && g.start!=='attack')));
+function startHTML(g, j){
+ const st = g.start || '', pgr = TBL[envNow()][g.t];
+ let o = `<div class="gstart"><div class="xroll"><span class="lbl">How does it begin? ${ref(90,'p.90')} ${ref(146,'flowchart p.146')}</span><select data-g="${j}" data-gstart aria-label="How does it begin"><option value="">Choose…</option>${[['attack','We attack right away'],['react','We wait: roll their Reaction'],['surprise','They surprised us']].map(([v,l])=>`<option value="${v}"${st===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
+ if(!st) o += `<div class="say">If their entry gives a surprise chance (X-in-6), roll it first. Otherwise you choose: attack now, or wait and roll their Reaction.</div>`;
+ if(st==='attack') o += `<div class="say">You go first: ranged attacks and spells, then melee. Then the survivors attack.</div>`;
+ if(st==='react' || st==='surprise'){
+  if(st==='surprise') o += `<div class="say">They act first. Roll their Reaction to see what they do; if they fight, their ranged attacks come first, then your ranged attacks and spells, then their melee, then yours.</div>`;
+  o += `<div class="xroll"><span class="lbl">Roll d6 on their Reactions ${ref(pgr,'in their entry p.'+pgr)} ${ref(100,'p.100–101')}</span><select data-g="${j}" data-gf="react" aria-label="Reaction"><option value="">What did you get?</option>${Object.keys(REACT).map(r=>`<option${r===g.react?' selected':''}>${r}</option>`).join('')}</select></div>`;
+  const R0 = REACT[g.react], k = reactKind(g);
+  if(R0){ o += `<div class="xres">${esc(R0[1])}${R0[0]==='auto' ? ` <b>${k==='none'?'They flee.':'They fight.'}</b>` : ''}</div>`;
+   if(k==='none') o += `<div class="row"><button class="btn solid" data-gend="${esc(g.react)}">Encounter over, no fight</button></div>`;
+   if(k==='win') o += `<div class="row"><button class="btn solid" data-won>They’re defeated: take the XP and loot</button></div>`;
+   if(k==='fight') o += `<div class="say"><b>They attack first:</b> make your Defense rolls, then attack.</div>`; }
+ }
+ return o + '</div>'; }
 function gHTML(g,j){
  const major = isMajor(g), left = g.n - g.hit, pg = TBL[envNow()][g.t], chosen = g.mon || g.custom;
  const from = prevHit[j] !== undefined ? prevHit[j] : g.hit, lo = Math.min(from, g.hit), hi = Math.max(from, g.hit);
@@ -2438,7 +2483,7 @@ function gHTML(g,j){
   else if(g.fled) alert = `<div class="alert done">They fled.</div>`;
   else if(!major && left < g.n/2 && !noMorale && !g.morale) alert = `<div class="alert">Under half their number: roll Morale once (${moraleTxt(g)}). 1–3 they run away. ${ref(94,'p.94')}<div class="row"><button class="btn sm" data-g="${j}" data-mor="fled">They ran</button><button class="btn sm" data-g="${j}" data-mor="stay">They stay</button></div></div>`;
   else if(major && g.hit > g.n/2 && g.L>1) alert = `<div class="alert">Lost over half its Life: its Level drops to <b class="mono">L${effL(g)}</b>.${g.react==='Fight'&&!g.boss&&!g.morale?` A "Fight" foe now tests Morale (${moraleTxt(g)}; 1–3 it flees).<div class="row"><button class="btn sm" data-g="${j}" data-mor="fled">It fled</button><button class="btn sm" data-g="${j}" data-mor="stay">It stays</button></div>`:''}</div>`;
-  body = `${countAsk}<div class="cells marks" role="group" aria-label="${major?'Damage':'Slain'}">${marks}</div>
+  body = `${startHTML(g,j)}${countAsk}<div class="cells marks" role="group" aria-label="${major?'Damage':'Slain'}">${marks}</div>
    <div class="gline"><span class="stepper"><span class="lbl">${major?'Life':'How many'}</span><button data-g="${j}" data-gn="-1" aria-label="${major?'Lower Life':'One fewer'}">${ico('minus')}</button><input data-g="${j}" data-gnset inputmode="numeric" pattern="[0-9]*" value="${g.n}" aria-label="${major?'Life':'Number of foes'}"><button data-g="${j}" data-gn="1" aria-label="${major?'Raise Life':'One more'}">${ico('plus')}</button></span>
     <span class="cnt">${major?`${left} left`:`${left} left`}</span>
     <span class="grow"></span>
@@ -2454,7 +2499,6 @@ function gHTML(g,j){
    <label class="chk"><input type="checkbox" data-g="${j}" data-boss${g.boss?' checked':''}> It is the Final Boss</label></div>` : '';
  const reacts = ['','Fight','Fight to the death','Bribe paid','Peaceful','Ignore','Flee','Quest','Puzzle','Offer food and rest'];
  const more = openGrp.has(j) ? `<div class="gmore">
-   <div class="row"><label class="lbl" for="re${j}">Reaction</label><select id="re${j}" data-g="${j}" data-gf="react">${reacts.map(r=>`<option${r===g.react?' selected':''} value="${r}">${r||'not rolled'}</option>`).join('')}</select>${ref(101,'p.101')}</div>
    <input data-g="${j}" data-gf="note" value="${esc(g.note)}" placeholder="Treasure, special rules…" aria-label="Notes on this foe">
 </div>` : '';
  return `<div class="grp${left<=0||g.fled?' over':''}" data-cat="${g.t}">
@@ -2462,7 +2506,7 @@ function gHTML(g,j){
    <span class="lvctl"><button data-g="${j}" data-gl="-1" aria-label="Lower Level">${ico('minus')}</button><b>L${g.L}</b><button data-g="${j}" data-gl="1" aria-label="Raise Level">${ico('plus')}</button></span>
    <button class="ibtn grmx" data-g="${j}" data-grm aria-label="Remove ${esc(g.name||TNAME[g.t])} from the fight" title="Remove">${ico('x')}</button></div>
   ${body}${boss}
-  <div class="row" style="margin-top:6px">${chosen?ref(pg, `${TNAME[g.t]} table p.${pg}`):''}<span class="grow"></span><button class="btn sm" data-g="${j}" data-gmore aria-expanded="${openGrp.has(j)}">${openGrp.has(j)?'Less':'Reaction, notes…'}</button></div>
+  <div class="row" style="margin-top:6px">${chosen?ref(pg, `${TNAME[g.t]} table p.${pg}`):''}<span class="grow"></span><button class="btn sm" data-g="${j}" data-gmore aria-expanded="${openGrp.has(j)}">${openGrp.has(j)?'Less':'Notes…'}</button></div>
   ${more}
  </div>`;
 }
@@ -2624,6 +2668,7 @@ function exploreHTML(){
   ${xsel('c', t.r.c, `Roll 2d6 on the Tile Content Table: what’s in this ${t.kind==='corr'?'corridor':'room'}?`, CONTENT_N, 'Look it up…')}<div class="say">Tile Content Table ${ref(152,'p.152')}. Rooms and corridors read different columns.</div>
   ${xcontent(t)}
   ${xfights(t, X.cur)}
+  ${t.kind!=='corr' && !S.enc.g.some(g=>g.tile===X.cur && g.hit<g.n && !g.fled) ? restHTML(t) : ''}
   ${(t.passes||[]).filter(p=>p.res).length ? `<div class="say">Walked back through: ${t.passes.filter(p=>p.res).map(p=>p.res==='safe'?'safe':'Wandering Monsters').join(', ')}.</div>` : ''}
  </div>`;
  const log = X.tiles.map((x,i)=>{ if(x.start) return `<button class="xlog${i===X.cur?' on':''}" data-xgo="${i}"><b>Start</b></button>`;
@@ -2632,7 +2677,8 @@ function exploreHTML(){
  return `<div class="explore">
   <div class="encline"><h2>Explore</h2><select data-encenv aria-label="Environment">${envs.map(([k,l])=>`<option value="${k}"${k===ev?' selected':''}>${l}</option>`).join('')}</select></div>
   ${ev==='x'?'<p class="hint">Fiendish Foes use the dungeon tables here; foes come from the Fiendish Foes tables.</p>':''}
-  <div class="row xtop"><button class="btn solid" data-xnew="1" ${X.tiles.length?'':'hidden'}>New tile</button><button class="btn" data-xback ${X.tiles.length>1?'':'hidden'}>Walk back through a tile…</button>${X.tiles.length?'<span class="grow"></span><button class="btn sm redp" data-xclear>Clear map log</button>':''}</div>
+  <div class="row xtop"><button class="btn solid" data-xnew="1" ${X.tiles.length?'':'hidden'}>New tile</button><button class="btn" data-xback ${X.tiles.length>1?'':'hidden'}>Walk back through a tile…</button>${X.tiles.length?`<span class="grow"></span>${!S.p.boss && !X.done ? '<button class="btn sm" data-xout>Leave the dungeon…</button>' : ''}<button class="btn sm redp" data-xclear>Clear map log</button>`:''}</div>
+  ${exitHTML(X)}
   ${X.back ? backHTML(X) : ''}
   ${body}
   ${X.tiles.length ? `<h3 class="xlogh">Tiles this adventure</h3><div class="xlogs">${log}</div>` : ''}
@@ -2648,6 +2694,13 @@ function exploreClick(d){
  if(d.xd){ const k = d.xd, min = +d.min, max = +d.max, cur = t && t.r[k];
   const v = (cur===undefined||cur===null||cur==='') ? (+d.d>0 ? min : max) : clamp(+cur + +d.d, min, max);
   xset(k, v); return `Gold: ${v}`; }
+ if('xrest' in d && t){ t.rest = {open:true, pick:{}}; return null; }
+ if('xrestx' in d && t){ delete t.rest; return null; }
+ if('xrestgo' in d && t && t.rest){ return doRest(t); }
+ if('xout' in d){ if(!S.p.boss && !X.confirmOut){ X.confirmOut = true; } X.done = true; X.back = undefined; return S.p.boss ? 'Out alive: adventure complete!' : 'Left the dungeon'; }
+ if('xundone' in d){ X.done = false; return null; }
+ if('xnext' in d){ S.heroes.forEach(x=>{ x.life = x.max; x.uses.forEach(u=>u.left=u.max); (x.slots||[]).forEach(s=>s.used=false); x.tUsed = {}; });
+   S.p = {major:0, minor:0, clues:S.p.clues, rest:false, boss:false, light:S.p.light, xp:S.p.xp, lastLev:''}; S.enc = {g:[]}; S.ex = {tiles:[], cur:-1}; return 'New adventure: everyone healed and refreshed, map cleared'; }
  if('xtofight' in d){ sub = 'fight'; K.store.set('psub', sub); return null; }
  if(d.xfoe && t){ t.fought = t.fought || {}; t.fought[d.xfoe] = true; return 'xfoe'; }
  if(d.xpick && t){ if(t.r[d.xpick+'p']) return undefined; t.r[d.xpick+'p'] = d.v; if(d.v==='clue'){ S.p.clues = (S.p.clues||0) + 1; } return d.v==='clue' ? `+1 Clue (${S.p.clues})` : `Found: ${d.v}`; }
@@ -2684,12 +2737,54 @@ function backHTML(X){ const t = xtile(), pass = t && t.passes && t.passes[t.pass
   if(pass.res==='wander') o += xwander(t, 'bw'+(t.passes.length-1)); else if(pass.res==='safe') o += '<div class="xres">Safe. Pick the next tile, or tap Done.</div>'; }
  return o + `<div class="row"><button class="btn sm" data-xbackx>Done</button></div></div>`; }
 
+/* ---------- Rest (once per adventure, p.114) ---------- */
+const bagsHeld = () => S.heroes.reduce((t,h)=>t + (h.gear||[]).filter(g=>g.n==='Bag of nails').reduce((a,g)=>a+(g.q||1),0), 0);
+function restOpts(h){ const o = []; if(h.life>0 && h.life<h.max) o.push(['life','+1 Life']);
+ (h.uses||[]).forEach((u,j)=>{ if(u.left<u.max) o.push(['u'+j, `Get back 1 ${u.name}`]); });
+ (h.slots||[]).forEach((x,j)=>{ if(x.used) o.push(['s'+j, `Get back ${x.s}`]); });
+ Object.keys(h.tUsed||{}).forEach(nm=>{ if(h.tUsed[nm]>0) o.push(['t'+nm, `Get back ${nm}`]); });
+ return o; }
+function restHTML(t){ const X = xs(), R = t.rest || {};
+ if(S.p.rest && !t.rest) return `<div class="say">You’ve already rested this adventure.</div>`;
+ if(!R.open && !R.done) return `<div class="row" style="margin-top:10px"><button class="btn" data-xrest>Rest here…</button><span class="lbl">Once per adventure ${ref(114,'p.114')}</span></div>`;
+ if(R.done){ return `<div class="xfight"><div class="xfres">Rested here${R.nailed?` · ${R.nailed} door${R.nailed>1?'s':''} nailed`:''}</div><div class="say">${esc(R.log||'')}</div>${xsel('rw', t.r.rw, 'Wandering Monsters: roll d6 (1 = they come)', [['safe','Safe (2–6)'],['wander','Wandering Monsters (1)']])}${t.r.rw==='wander' ? `<div class="say">${R.nailed ? 'They force a nailed door: you hear them, so <b>you attack first</b>.' : 'No nails on that door: <b>they attack first</b>.'} Your rest still counts.</div>` + xwander(t,'rww') : t.r.rw==='safe' ? '<div class="xres">A quiet rest.</div>' : ''}</div>`; }
+ const doors = t.r.rd===undefined ? '' : t.r.rd, bags = bagsHeld();
+ const alive = S.heroes.filter(h=>h.life>0);
+ return `<div class="xstep rest"><h4>Rest ${ref(114,'p.114')}</h4>
+  <div class="say">Only in a room cleared of foes, with every tile next to it explored and cleared. Each door needs a bag of nails to shut it (4gp each). You have <b>${bags}</b>.</div>
+  ${xroll('rd', doors, 'How many doors does this room have?', 0, 8)}
+  ${doors!=='' && +doors > bags ? `<div class="alert">Not enough nails: ${doors} door${+doors===1?"":"s"}, ${bags} bag${bags===1?"":"s"}. You can still rest, but unnailed doors let Wandering Monsters strike first.</div>` : ''}
+  <div class="say">Each hero gets back 1 Life <i>or</i> 1 spent ability (a spell, prayer, Luck point, Rage…).</div>
+  ${alive.map(h=>{ const o = restOpts(h); return `<div class="xroll hcx"${hc(h)}><span class="lbl"><b style="color:var(--hct)">${esc(who(h))}</b> ${h.life}/${h.max}</span>${o.length ? `<select data-xrestpick="${h.id}" aria-label="${esc(who(h))} recovers"><option value="">Nothing</option>${o.map(([v,l])=>`<option value="${esc(v)}"${(R.pick||{})[h.id]===v?' selected':''}>${esc(l)}</option>`).join('')}</select>` : '<span class="lbl">nothing to recover</span>'}</div>`; }).join('')}
+  <div class="row" style="margin-top:8px"><button class="btn solid" data-xrestgo>Rest now</button><button class="btn" data-xrestx>Cancel</button></div></div>`; }
+function doRest(t){ const R = t.rest; const doors = +(t.r.rd||0); let nailed = 0, need = doors, log = [];
+ S.heroes.forEach(h=>{ (h.gear||[]).forEach(g=>{ if(need>0 && g.n==='Bag of nails'){ const take = Math.min(need, g.q||1); g.q = (g.q||1) - take; need -= take; nailed += take; } }); h.gear = (h.gear||[]).filter(g=>!(g.n==='Bag of nails' && g.q<=0)); });
+ S.heroes.forEach(h=>{ const v = (R.pick||{})[h.id]; if(!v || h.life<=0) return;
+  if(v==='life'){ h.life = Math.min(h.max, h.life+1); log.push(`${who(h)} +1 Life`); }
+  else if(v[0]==='u'){ const u = h.uses[+v.slice(1)]; if(u){ u.left = Math.min(u.max, u.left+1); log.push(`${who(h)} gets back 1 ${u.name}`); } }
+  else if(v[0]==='s'){ const x = h.slots[+v.slice(1)]; if(x){ x.used = false; log.push(`${who(h)} gets back ${x.s}`); } }
+  else if(v[0]==='t'){ const nm = v.slice(1); if(h.tUsed && h.tUsed[nm]) h.tUsed[nm]--; log.push(`${who(h)} gets back ${nm}`); } });
+ R.open = false; R.done = true; R.nailed = nailed; R.log = log.join(' · ') || 'Nobody needed anything.'; S.p.rest = true;
+ return `Rested${nailed?`, ${nailed} door${nailed>1?'s':''} nailed`:''}: ${R.log}`; }
+
+/* ---------- getting out, and the end of the adventure (p.105, p.195) ---------- */
+function exitHTML(X){
+ if(X.done){ const tiles = X.tiles.filter(t=>!t.start).length, fights = X.tiles.reduce((a,t)=>a+(t.fights||[]).length,0), won = X.tiles.reduce((a,t)=>a+(t.fights||[]).filter(f=>f.res==='Won').length,0);
+  return `<div class="xcard xend"><h3>${S.p.boss ? 'Adventure complete!' : 'You left the dungeon'}</h3>
+   <div class="say">${tiles} tile${tiles===1?'':'s'} explored · ${won} fight${won===1?'':'s'} won${fights>won?` · ${fights-won} avoided or fled`:''} · ${S.p.boss ? 'Final Boss slain' : 'Final Boss not slain'} · ${S.p.clues} Clue${S.p.clues===1?'':'s'} carried over</div>
+   ${S.p.xp ? `<div class="alert">You still have ${S.p.xp} XP roll${S.p.xp>1?'s':''} to give out. Spend ${S.p.xp>1?'them':'it'} in Tallies before you start the next adventure.</div>` : ''}
+   <div class="say">Between adventures every wound heals and every spent ability (spells, prayers, Luck, Rage) refreshes (p.195). Shop and sell in town now: Shop tab.</div>
+   <div class="row"><button class="btn solid" data-xnext>Start the next adventure</button><button class="btn" data-xundone>Back to the map</button></div></div>`; }
+ if(S.p.boss) return `<div class="xcard xexit"><h3>Final Boss slain!</h3><div class="say">Now get out alive ${ref(105,'p.105')}: walk back through your explored tiles to the start. For each one, roll d6; on a 1, Wandering Monsters attack.</div>
+  <div class="row"><button class="btn solid" data-xback>Walk back through a tile…</button><button class="btn" data-xout>We made it out!</button></div></div>`;
+ return ''; }
+
 /* ---------- combat rounds: one action per hero, and the right number of Defense rolls ---------- */
-const NOATK = ['Peaceful','Ignore','Flee','Bribe paid','Quest','Offer food and rest'];
+const NOATK = Object.keys(REACT).filter(r=>REACT[r][0]==='none');
 function rnd(){ S.enc.round = S.enc.round || {n:1, acted:{}, def:{}}; return S.enc.round; }
 function corrNow(){ const R = rnd(); if(R.corr!==undefined) return R.corr; const t = xtile(); return !!(t && t.kind==='corr'); }
 function foeAtk(){ const R = rnd(), list = [], odd = [];
- S.enc.g.filter(g=>(g.mon||g.custom) && g.hit<g.n && !g.fled && !NOATK.includes(g.react)).forEach(g=>{
+ S.enc.g.filter(g=>(g.mon||g.custom) && g.hit<g.n && !g.fled && !['none','win'].includes(reactKind(g))).forEach(g=>{
   if(isMajor(g)){ const a = String(monX(g).a || '1'); let k = /^\d+$/.test(a) ? +a : 1; if(!/^\d+$/.test(a)) odd.push(`${g.name||TNAME[g.t]}: ${a}`); if(g.boss) k++; if(k>0) list.push({k}); }
   else for(let i=0;i<g.n-g.hit;i++) list.push({k:1}); });
  const use = corrNow() ? list.sort((a,b)=>b.k-a.k).slice(0,2) : list;
@@ -2702,9 +2797,10 @@ function roundHTML(){
  const R = rnd(), alive = S.heroes.filter(x=>x.life>0), {T, odd} = foeAtk(), done = defDone(), H = alive.length || 1;
  const acts = alive.map(x=>`<button class="rchip hcx${R.acted[x.id]?' on':''}" data-ract="${x.id}"${hc(x)} aria-pressed="${!!R.acted[x.id]}" title="Tap to mark another action (spell, healing, switching weapons)">${R.acted[x.id]?ico('check'):''}<b>${esc(who(x))}</b></button>`).join('');
  const defs = alive.map(x=>`<span class="rdef hcx"${hc(x)}><b>${esc(who(x))}</b> ${R.def[x.id]||0}/${defCap(x)}</span>`).join('');
- const split = corrNow() ? 'In a corridor, at most 2 foes attack, and only heroes in positions 1 and 2.' : T<H ? `Fewer attacks than heroes: each attack goes to a different hero, you choose who.` : T===H ? 'One attack on each hero.' : `Each hero defends ${Math.floor(T/H)}; ${T%H ? `${T%H} extra attack${T%H>1?'s go':' goes'} to heroes of your choice (foes that hate a class pick it).` : 'no extras.'}`;
+ const split = T===0 ? 'None of these foes are attacking.' : corrNow() ? 'In a corridor, at most 2 foes attack, and only heroes in positions 1 and 2.' : T<H ? `Fewer attacks than heroes: each attack goes to a different hero, you choose who.` : T===H ? 'One attack on each hero.' : `Each hero defends ${Math.floor(T/H)}; ${T%H ? `${T%H} extra attack${T%H>1?'s go':' goes'} to heroes of your choice (foes that hate a class pick it).` : 'no extras.'}`;
  return `<div class="round">
   <div class="rhd"><b>Round ${R.n}</b><label class="chk"><input type="checkbox" data-rcorr${corrNow()?' checked':''}> In a corridor${rnd().corr===undefined && xtile() ? ' <span class="lbl">(from the tile)</span>' : ''}</label>${corrNow()?`<label class="chk"><input type="checkbox" data-rrear${R.rear?' checked':''}> Ambushed from behind</label>`:''}<span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
+  ${R.n===1 && foesFirst() ? `<div class="say ffirst"><b>Foes go first this turn:</b> make your Defense rolls, then attack.</div>` : R.n===1 && S.enc.g.some(g=>g.start==='attack') ? `<div class="say ffirst"><b>You go first:</b> ranged attacks and spells, then melee, then the foes.</div>` : ''}
   <div class="rrow"><span class="lbl">Heroes act (${Object.keys(R.acted).filter(k=>alive.some(x=>x.id===k)).length}/${alive.length})</span>${acts}</div>
   ${alive.filter(x=>(x.uses||[]).some(u=>u.name==='Healing')).map(x=>{ const u = x.uses.find(y=>y.name==='Healing'); return `<div class="rrow"><button class="btn sm hcb" data-hid="${x.id}" data-healgo${hc(x)} ${u.left>0&&!R.acted[x.id]?'':'disabled'}>${esc(who(x))}: cast Healing (${u.left} left)…</button></div>`; }).join('')}
   <div class="rrow"><span class="lbl">Foes' attacks: Defense rolls ${done}/${T}</span>${defs}</div>
@@ -3194,6 +3290,7 @@ function handle(b, d, h){
  if('ctxopen' in d){ openCtx = !openCtx; return null; }
  if(d.cx){ const C = ctxNow(); S.enc.ctx = S.enc.ctx || {}; S.enc.ctx[d.cx] = !C[d.cx]; return `This fight: ${CTX.find(x=>x[0]===d.cx)[1]} ${S.enc.ctx[d.cx]?'on':'off'}`; }
  if('won' in d){
+  G.forEach(x=>{ if(x.react==='Magic challenge won') x.fled = true; });
   let xp = 0; const minor = G.some(x=>x.t==='v'||x.t==='m'), msgs = [];
   G.forEach(x=>{ if(isMajor(x) && (x.hit>=x.n || x.fled)){ xp++; if(x.boss){ xp++; S.p.boss = true; } } });
   if(minor){ S.p.minor++; msgs.push('+1 Minor fight'); if(S.p.minor>=10){ S.p.minor = 0; xp++; msgs.push('10 Minor fights'); } }
@@ -3201,6 +3298,7 @@ function handle(b, d, h){
   xlogFight(G, 'Won', msgs.filter(m=>/XP/.test(m)).join(' · '));
   msgs.push(...resetCombat()); S.enc.g = []; S.enc.ctx = {}; openGrp.clear(); openCtx = false;
   return 'Won · ' + (msgs.length ? msgs.join(' · ') : 'encounter cleared'); }
+ if(d.gend){ xlogFight(G, d.gend, 'no fight'); const m = resetCombat(); S.enc.g = []; S.enc.ctx = {}; openGrp.clear(); openCtx = false; return [`${d.gend}: encounter over`, ...m].join(' · '); }
  if('end' in d){ xlogFight(G, 'Fled or avoided', 'no XP'); const m = resetCombat(); S.enc.g = []; S.enc.ctx = {}; openGrp.clear(); openCtx = false; return ['Encounter cleared, no XP', ...m].join(' · '); }
  /* XP */
  if('xpgo' in d){ openXP = h.id; return null; }
@@ -3324,6 +3422,7 @@ party.addEventListener('change', e=>{
  if(d.housesel){ handle(t, {house:d.housesel, v:t.value}, null); return; }
  if('hcol' in d && h){ h.color = t.value; render(); commit(`${who(h)}: ${t.value}`); return; }
  if(d.ival!==undefined && h){ const gg = h.gear[+d.ival]; if(!gg) return; const v = parseInt(t.value,10); gg.v = v>0 ? v : 0; render(); commit(`${gg.n}: worth ${gg.v}gp`); return; }
+ if(d.xrestpick!==undefined){ const tt = xtile(); if(tt && tt.rest){ tt.rest.pick = tt.rest.pick || {}; tt.rest.pick[d.xrestpick] = t.value; save(); } return; }
  if(d.xsel!==undefined){ xset(d.xsel, t.value); render(); commit(t.value ? `${t.selectedOptions[0].text}` : 'Cleared'); return; }
  if(d.xin!==undefined){ const v = parseInt(t.value,10); xset(d.xin, isNaN(v) ? '' : v); render(); commit(`Roll: ${isNaN(v)?'cleared':v}`); return; }
  if('xkind' in d){ const tt = xtile(); if(tt){ tt.kind = t.value; render(); commit(`Tile ${xs().cur}: ${t.value==='corr'?'corridor':'room'}`); } return; }
@@ -3338,6 +3437,7 @@ party.addEventListener('change', e=>{
  if('encenv' in d){ K.setEnv(t.value); return; }
  if(d.g!==undefined){ const g = S.enc.g[+d.g]; if(!g) return;
   if('pick' in d){ if(t.value==='__other'){ g.custom = true; g.mon = ''; g.dice = ''; } else { g.custom = false; pickMon(g, t.value); } render(); commit(`Foe: ${g.name||'other'}`); return; }
+  if('gstart' in d){ g.start = t.value; render(); commit(`${g.name||TNAME[g.t]}: ${t.selectedOptions[0].text}`); return; }
   if(d.gf==='react'){ g.react = t.value; render(); commit(`Reaction: ${t.value||'not rolled'}`); return; }
   if('boss' in d){ g.boss = t.checked; g.n = clamp(g.n + (t.checked?1:-1), 1, 40); render(); commit(t.checked ? 'Final Boss: +1 Life added' : 'Not the Final Boss'); return; }
   if(d.gf){ commit(d.gf==='name' ? `Named ${t.value}` : 'Edited foe notes'); return; }
