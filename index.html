@@ -2518,7 +2518,7 @@ function gHTML(g,j){
   void list;
   body = `<div class="say">Pick which ${major?'monster':'foes'} you rolled from the list above. ${ref(pg, `${TNAME[g.t]} table p.${pg}`)}</div>`;
  } else {
-  const countAsk = !major && !g.counted ? `<div class="alert cntask">How many? Roll <b class="mono">${esc(g.dice||'the dice')}</b>, then type it or use <b>− / +</b>.</div>` : '';
+  const countAsk = !major && !g.counted ? `<div class="alert cntask">How many? Roll <b class="mono">${esc(g.dice||'the dice')}</b>, then type it or use <b>− / +</b>. <button class="btn solid sm" data-g="${j}" data-cnt="${g.n}">${g.n} it is</button></div>` : '';
   let marks = ''; for(let k=1;k<=g.n;k++){ const dmg = k<=g.hit, fr = k>lo && k<=hi;
    marks += major ? `<button class="cell foe maj${dmg?'':' on'}${fr?' fresh':''}" data-g="${j}" data-hit="${k}" aria-label="${k} damage">${CELL}</button>`
                   : `<button class="cell foe${dmg?' kill':''}${fr?' fresh':''}" data-g="${j}" data-hit="${k}" aria-label="${k} slain">${CELLX}</button>`; }
@@ -2528,13 +2528,13 @@ function gHTML(g,j){
   else if(g.fled) alert = `<div class="alert done">They fled.</div>`;
   else if(!major && left < g.n/2 && !noMorale && !g.morale) alert = `<div class="alert">Under half their number: roll Morale once (${moraleTxt(g)}). 1–3 they run away. ${ref(94,'p.94')}<div class="row"><button class="btn sm" data-g="${j}" data-mor="fled">They ran</button><button class="btn sm" data-g="${j}" data-mor="stay">They stay</button></div></div>`;
   else if(major && g.hit > g.n/2 && g.L>1) alert = `<div class="alert">Lost over half its Life: its Level drops to <b class="mono">L${effL(g)}</b>.${g.react==='Fight'&&!g.boss&&!g.morale?` A "Fight" foe now tests Morale (${moraleTxt(g)}; 1–3 it flees).<div class="row"><button class="btn sm" data-g="${j}" data-mor="fled">It fled</button><button class="btn sm" data-g="${j}" data-mor="stay">It stays</button></div>`:''}</div>`;
-  body = `${startHTML(g,j)}${countAsk}<div class="cells marks" role="group" aria-label="${major?'Damage':'Slain'}">${marks}</div>
-   <div class="gline"><span class="stepper"><span class="lbl">${major?'Life':'How many'}</span><button data-g="${j}" data-gn="-1" aria-label="${major?'Lower Life':'One fewer'}">${ico('minus')}</button><input data-g="${j}" data-gnset inputmode="numeric" pattern="[0-9]*" value="${g.n}" aria-label="${major?'Life':'Number of foes'}"><button data-g="${j}" data-gn="1" aria-label="${major?'Raise Life':'One more'}">${ico('plus')}</button></span>
+  const fightOn = g.counted && (g.start==='attack' || (g.start && reactKind(g)==='fight'));
+  body = `${countAsk}<div class="gline"><span class="stepper"><span class="lbl">${major?'Life':'How many'}</span><button data-g="${j}" data-gn="-1" aria-label="${major?'Lower Life':'One fewer'}">${ico('minus')}</button><input data-g="${j}" data-gnset inputmode="numeric" pattern="[0-9]*" value="${g.n}" aria-label="${major?'Life':'Number of foes'}"><button data-g="${j}" data-gn="1" aria-label="${major?'Raise Life':'One more'}">${ico('plus')}</button></span>
     <span class="cnt">${major?`${left} left`:`${left} left`}</span>
-    <span class="grow"></span>
-    <button class="btn solid sm" data-g="${j}" data-hitpad ${left<=0||g.fled?'disabled':''}>Attack…</button>
-    <button class="btn sm" data-g="${j}" data-defpad ${left<=0||g.fled?'disabled':''}>Defend…</button></div>
-   <div class="say"><b>Your attack</b> (die + bonus) needs ${effL(g)} or more; every ${effL(g)} in the total is ${major?'1 damage':'1 kill'}. <b>Your Defense roll</b> needs ${effL(g)+1} or more to avoid being hit. You can also tap the boxes to mark ${major?'damage':'kills'} yourself.</div>
+    </div>
+   ${g.counted ? startHTML(g,j) : ''}
+   ${fightOn ? `<div class="cells marks" role="group" aria-label="${major?'Damage':'Slain'}">${marks}</div><div class="gline"><span class="grow"></span><button class="btn solid sm" data-g="${j}" data-hitpad ${left<=0||g.fled?'disabled':''}>Attack…</button>
+    <button class="btn sm" data-g="${j}" data-defpad ${left<=0||g.fled?'disabled':''}>Defend…</button></div><div class="say"><b>Your attack</b> (die + bonus) needs ${effL(g)} or more; every ${effL(g)} in the total is ${major?'1 damage':'1 kill'}. <b>Your Defense roll</b> needs ${effL(g)+1} or more to avoid being hit. You can also tap the boxes to mark ${major?'damage':'kills'} yourself.</div>` : ''}
    ${g.mon ? `<div class="say stl">${statLine(g)}</div><div class="say">${major?`L${g.L} · ${g.n} Life at party level ${hclNow()}. `:''}Special rules and Reactions: see the table.</div>` : ''}
    ${alert}`;
  }
@@ -2839,7 +2839,7 @@ function defCap(h){ const R = rnd(), {T} = foeAtk(), H = S.heroes.filter(x=>x.li
  if(corrNow()) return T; return T<=H ? 1 : Math.ceil(T/H); }
 const defDone = () => Object.values(rnd().def).reduce((a,b)=>a+b,0);
 function roundHTML(){
- const live = S.enc.g.some(g=>(g.mon||g.custom) && g.hit<g.n && !g.fled); if(!live) return '';
+ const live = S.enc.g.some(g=>(g.mon||g.custom) && g.counted && (g.start==='attack' || (g.start && reactKind(g)==='fight')) && g.hit<g.n && !g.fled); if(!live) return '';
  const R = rnd(), alive = S.heroes.filter(x=>x.life>0), {T, odd} = foeAtk(), done = defDone(), H = alive.length || 1;
  const acts = alive.map(x=>`<button class="rchip hcx${R.acted[x.id]?' on':''}" data-ract="${x.id}"${hc(x)} aria-pressed="${!!R.acted[x.id]}" title="Tap to mark another action (spell, healing, switching weapons)">${R.acted[x.id]?ico('check'):''}<b>${esc(who(x))}</b></button>`).join('');
  const defs = alive.map(x=>`<span class="rdef hcx"${hc(x)}><b>${esc(who(x))}</b> ${R.def[x.id]||0}/${defCap(x)}</span>`).join('');
