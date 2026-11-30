@@ -983,6 +983,9 @@ tr:first-child td{border-top:0}
 #padc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .pad{overflow:hidden}
 .pad[hidden]{display:none!important}
+.gstart.done{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px;padding:4px 10px;border-style:solid;border-width:0 0 0 4px;border-color:var(--rule);opacity:.85;font-size:.92em}
+.gstart.done .lbl{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:.8em}
+.lnk{background:none;border:0;padding:4px 6px;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:32px}
 
 </style>
 </head>
@@ -2479,8 +2482,12 @@ const RCHOICE = {'Bribe':[['Bribe paid','We pay it'],['Bribe refused','We won’
 const rtabOf = g => g.mon ? (RTAB[(envNow()==='x'?'x':envNow())+':'+g.mon] || Object.entries(RTAB).find(([k])=>k.endsWith(':'+g.mon))?.[1] || null) : null;
 const reactKind = g => { const r = REACT[g.react]; if(!r) return ''; if(r[0]!=='auto') return r[0]; const foes = S.enc.g.filter(x=>x.hit<x.n && !x.fled).reduce((t,x)=>t + (isMajor(x)?1:x.n-x.hit), 0), pcs = S.heroes.filter(x=>x.life>0).length; return foes < pcs ? 'none' : 'fight'; };
 const foesFirst = () => S.enc.g.some(g=>g.hit<g.n && !g.fled && (g.start==='surprise' || (g.start==='react' && reactKind(g)==='fight')));
+const startOpen = new Set();
 function startHTML(g, j){
  const st = g.start || '', pgr = TBL[envNow()][g.t];
+ { const kk = reactKind(g), settled = st==='attack' || ((st==='react'||st==='surprise') && REACT[g.react] && kk==='fight');
+   if(settled && !startOpen.has(j)){ const how = st==='attack' ? 'We attacked first' : (st==='surprise'?'Surprised · ':'')+'Reaction: '+g.react+' · they went first';
+    return `<div class="gstart done"><span class="lbl">Start</span> <span>${esc(how)}</span> <button class="lnk" data-g="${j}" data-gstartopen>change</button></div>`; } }
  let o = `<div class="gstart"><div class="xroll"><span class="lbl">How does it begin? ${ref(90,'p.90')} ${ref(146,'flowchart p.146')}</span><select data-g="${j}" data-gstart aria-label="How does it begin"><option value="">Choose…</option>${[['attack','We attack right away'],['react','We wait: roll their Reaction'],['surprise','They surprised us']].map(([v,l])=>`<option value="${v}"${st===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
  if(!st) o += `<div class="say">If their entry gives a surprise chance (X-in-6), roll it first. Otherwise you choose: attack now, or wait and roll their Reaction.</div>`;
  if(st==='attack') o += `<div class="say">You go first: ranged attacks and spells, then melee. Then the survivors attack.</div>`;
@@ -2500,6 +2507,7 @@ function startHTML(g, j){
    if(k==='win') o += `<div class="row"><button class="btn solid" data-won>They’re defeated: take the XP and loot</button></div>`;
    if(k==='fight') o += `<div class="say"><b>They attack first:</b> make your Defense rolls, then attack.</div>`; }
  }
+ if(startOpen.has(j)) o += `<div class="row"><button class="btn sm" data-g="${j}" data-gstartopen>Done</button></div>`;
  return o + '</div>'; }
 function gHTML(g,j){
  const major = isMajor(g), left = g.n - g.hit, pg = TBL[envNow()][g.t], chosen = g.mon || g.custom;
@@ -3340,6 +3348,7 @@ function handle(b, d, h){
  if('gmore' in d){ openGrp.has(j) ? openGrp.delete(j) : openGrp.add(j); return null; }
  if('grm' in d){ if(g.met) S.p.major = Math.max(0, S.p.major-1); G.splice(j,1); openGrp.clear(); return `Removed ${g.name||TNAME[g.t]}`; }
  if('ctxopen' in d){ openCtx = !openCtx; return null; }
+ if('gstartopen' in d){ const j = +d.g; startOpen.has(j) ? startOpen.delete(j) : startOpen.add(j); return null; }
  if(d.cx){ const C = ctxNow(); S.enc.ctx = S.enc.ctx || {}; S.enc.ctx[d.cx] = !C[d.cx]; return `This fight: ${CTX.find(x=>x[0]===d.cx)[1]} ${S.enc.ctx[d.cx]?'on':'off'}`; }
  if('won' in d){
   G.forEach(x=>{ if(x.react==='Magic challenge won') x.fled = true; });
