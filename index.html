@@ -970,6 +970,9 @@ tr:first-child td{border-top:0}
 .sown.on{background:var(--paper2)}
 .eqb{display:inline-block;font:800 11px var(--f-disp);text-transform:uppercase;padding:1px 6px;margin-right:6px;background:var(--hc,var(--ink));color:#0B0B0C}
 
+.csec.inv{border:2px solid var(--hc,var(--rule));border-left-width:6px;padding:8px 12px}
+.csec.inv .csh .lbl:first-child{font-size:15px}
+
 </style>
 </head>
 <body>
@@ -2278,7 +2281,7 @@ function worn(h, slot){ const eq = h.eq || {}, G = h.gear || [], idk = ID_OF[slo
  const want = slot==='main' ? eq.main : eq.armor;
  return G.find(x=>slotOf(x)===slot && !isMW(gbase(x)) && gbase(x)!=='Magic armor' && gbase(x)!=='Leafsteel armor' && (slot==='main'?wType(x):aType(x))===want) || null; }
 function equip(h, g){ const sl = slotOf(g); h.eq = h.eq || eqFor(h.cls);
- if(sl==='main'){ h.eq.main = wType(g); h.eq.mid = gid(g); return `${who(h)} wields the ${g.n}`; }
+ if(sl==='main'){ h.eq.main = wType(g); h.eq.mid = gid(g); const two = (WEAP[h.eq.main]||WEAP.None)[1].length > 1; if(two && h.eq.shield){ h.eq.shield = false; delete h.eq.sid; return `${who(h)} wields the ${g.n} in both hands (shield put away)`; } return `${who(h)} wields the ${g.n}`; }
  if(sl==='armor'){ h.eq.armor = aType(g); h.eq.aid = gid(g); return `${who(h)} wears the ${g.n}`; }
  if(sl==='shield'){ h.eq.shield = true; h.eq.sid = gid(g); return `${who(h)} takes up the ${g.n}`; }
  return null; }
@@ -2960,10 +2963,12 @@ function fxHTML(h){
  return `<div class="ctxline fxline"><span class="lbl">This fight:</span>${chips.join('')}</div>`;
 }
 function eqOpts(h, slot, cur){
- const all = slot==='main' ? Object.keys(WEAP) : Object.keys(ARMOR), have = new Set((h.gear||[]).filter(x=>slotOf(x)===slot).map(x=>slot==='main'?wType(x):aType(x)));
- const o = k => `<option value="${k}"${k===cur?' selected':''}>${k}</option>`;
- const mine = all.filter(k=>k==='None'||have.has(k)), rest = all.filter(k=>k!=='None'&&!have.has(k));
- return mine.map(o).join('') + (rest.length ? `<optgroup label="Not carried">${rest.map(o).join('')}</optgroup>` : ''); }
+ const all = slot==='main' ? Object.keys(WEAP) : Object.keys(ARMOR), items = (h.gear||[]).filter(x=>slotOf(x)===slot), on = worn(h, slot);
+ const have = new Set(items.map(x=>slot==='main'?wType(x):aType(x)));
+ const o = k => `<option value="${k}"${!on && k===cur?' selected':''}>${k==='None' ? (slot==='main'?'Unarmed (−2)':'No armor') : k}</option>`;
+ const mine = items.map(x=>{ const ty = slot==='main'?wType(x):aType(x); return `<option value="g:${gid(x)}"${on===x?' selected':''}>${esc(x.n)}${x.n!==ty?` (${ty})`:''}</option>`; }).join('');
+ const rest = all.filter(k=>k!=='None' && !have.has(k));
+ return `${o('None')}${mine ? `<optgroup label="In their pack">${mine}</optgroup>` : ''}${rest.length ? `<optgroup label="Not in their pack">${rest.map(o).join('')}</optgroup>` : ''}`; }
 function phoenixHTML(h){ if(!h.phoenix) return '';
  return `<div class="alert" style="margin-top:8px">Phoenix Mushroom: +1 Defense and Saves for <b class="mono">${h.phoenix}</b> more tile${h.phoenix>1?'s':''}.<div class="row"><button class="btn sm" data-hid="${h.id}" data-phx>${h.phoenix>1?'Next tile':'Last tile done: lose 1 Life'}</button></div></div>`; }
 function statsHTML(h){
@@ -3016,7 +3021,7 @@ function spellsHTML(h){
 }
 function purse(h){
  const id = h.id, gear = (h.gear||[]).map((g,k)=>itemRow(h,g,k)).join('');
- return `<div class="csec"><div class="csh"><span class="lbl">Gold and gear</span><button class="btn sm blue" data-hid="${id}" data-shop>${ico('shop')}Shop</button></div>
+ return `<div class="csec inv"><div class="csh"><span class="lbl">Inventory · ${(h.gear||[]).reduce((t,x)=>t+(x.q||1),0)} item${(h.gear||[]).reduce((t,x)=>t+(x.q||1),0)===1?'':'s'} · gold</span><button class="btn sm blue" data-hid="${id}" data-shop>${ico('shop')}Shop</button></div>
   <div class="goldrow">
    <span class="seg"><button data-hid="${id}" data-gd="-10" aria-label="Minus 10 gold">−10</button><button data-hid="${id}" data-gd="-1" aria-label="Minus 1 gold">−1</button></span>
    <input class="gval" inputmode="numeric" data-hid="${id}" data-gv value="${goldOf(h)}" aria-label="Gold"><span class="lbl">gp</span>
@@ -3048,8 +3053,8 @@ function card(h){
     <span class="seg"><button data-hid="${id}" data-ld="-1" aria-label="Lose 1 Life">−1</button><button data-hid="${id}" data-ld="1" aria-label="Heal 1 Life">+1</button></span>
     <span class="seg"><button data-hid="${id}" data-md="-1" aria-label="Lower max Life">max −</button><button data-hid="${id}" data-md="1" aria-label="Raise max Life">max +</button></span></div></div>
   <div class="csec">${statsHTML(h)}${fxHTML(h)}</div>
-  <div class="csec">${rollsHTML(h)}</div>
   ${purse(h)}
+  <div class="csec">${rollsHTML(h)}</div>
   ${abilHTML(h)}${spellsHTML(h)}
   <div class="csec"><div class="csh"><span class="lbl">Other spells and abilities</span></div>${uses}<button class="btn sm blue" data-hid="${id}" data-addu style="margin-top:6px">+ Add a spell or ability</button></div>
   <div class="csec"><label class="lbl" for="nt-${id}">Notes</label><textarea id="nt-${id}" data-hid="${id}" data-f="notes" placeholder="Notes…">${esc(h.notes)}</textarea></div>
@@ -3471,6 +3476,7 @@ party.addEventListener('change', e=>{
  if(d.iwt!==undefined||d.imt!==undefined||d.imb!==undefined){ const k = +(d.iwt??d.imt??d.imb), g = h.gear[k], was = isOn(h,g);
   if(d.iwt!==undefined) g.wt = t.value; if(d.imt!==undefined) g.mt = t.value; if(d.imb!==undefined) g.mb = +t.value;
   if(was && slotOf(g)!=='ring') equip(h, g); render(); commit(`${g.n}: ${t.value.length>2?t.value:'+'+t.value}`); return; }
+ if(d.eq && t.value && t.value.startsWith('g:')){ const g = (h.gear||[]).find(x=>gid(x)===t.value.slice(2)); if(g){ const m = equip(h, g); render(); commit(m || `${who(h)}: ${g.n}`); } return; }
  if(d.eq){ h.eq = h.eq || eqFor(h.cls); delete h.eq[ID_OF[d.eq]]; h.eq[d.eq] = t.type==='checkbox' ? t.checked : t.value; render(); commit(`${who(h)}: ${d.eq==='shield' ? (t.checked?'shield on':'no shield') : t.value}`); return; }
  if('spec' in d){ h.spec = t.value; render(); commit(`${who(h)}: Specialist in ${t.value||'nothing yet'}`); return; }
  if(d.ss!==undefined){ h.slots[+d.ss].s = t.value; render(); commit(`${who(h)} slot: ${t.value}`); return; }
