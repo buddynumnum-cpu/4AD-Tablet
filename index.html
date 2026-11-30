@@ -2686,7 +2686,7 @@ const CLAB = Object.fromEntries(CONTENT_N);
 function exploreHTML(){
  const X = xs(), t = xtile(), envs = [['d','Dungeon'],['c','Caverns'],['f','Fungal Grottoes'],['x','Fiendish Foes']], ev = envNow();
  let body = '';
- if(!t) body = `<div class="xcard"><h3>Start the adventure</h3><div class="say">Roll d6 on the starting tile table ${ref(149,'p.149')} and draw it at the bottom of your grid. The first tile has no contents roll. Then tap <b>New tile</b> each time you walk into a new room or corridor.</div><div class="row"><button class="btn solid" data-xnew="start">I drew the starting tile</button></div></div>`;
+ if(!t) body = `<div class="xcard"><h3>Start the adventure</h3><div class="xres big">Map: a grid of <b>20 × 28 squares</b> ${ref(104,'p.104')}</div><div class="say">Mark out the grid on your graph paper first. If you fill it without finding the Final Boss, it’s waiting in the last tile (p.105). Then roll d6 on the starting tile table ${ref(149,'p.149')} and draw it at the bottom of your grid. The first tile has no contents roll. Then tap <b>New tile</b> each time you walk into a new room or corridor.</div><div class="row"><button class="btn solid" data-xnew="start">I drew the starting tile</button></div></div>`;
  else if(t.start) body = `<div class="xcard"><h3>Starting tile</h3><div class="say">No contents roll here. Pick an exit and tap <b>New tile</b>.</div></div>`;
  else body = `<div class="xcard">
   <div class="row xhd"><h3>Tile ${X.cur}</h3><label class="clsf"><span class="lbl">This tile is a</span><select data-xkind aria-label="Room or corridor"><option value="room"${t.kind==='room'?' selected':''}>Room</option><option value="corr"${t.kind==='corr'?' selected':''}>Corridor (marked C)</option></select></label></div>
