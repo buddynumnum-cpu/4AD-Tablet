@@ -939,6 +939,19 @@ tr:first-child td{border-top:0}
 .ftile{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:16px}
 .ftile b{font:800 17px var(--f-disp);text-transform:uppercase}
 .xback{border-color:var(--s-turn)}
+/* marching order */
+.mpos{flex:none;width:22px;font:900 italic 20px var(--f-disp);color:var(--hct,var(--ink));text-align:center}
+.hrow .hend{display:flex;align-items:center;gap:6px}
+.mo{display:flex;flex-direction:column}
+.mo button{width:34px;height:24px;border:1px solid var(--rule);background:none;color:var(--ink2);font-size:11px;line-height:1;padding:0}
+.mo button:active{background:var(--press)}
+.mo button[disabled]{opacity:.25}
+.hrow.rear{opacity:.6}
+.hgrip{justify-content:space-between;padding:0 12px}
+.hgrip em{font:800 12px var(--f-disp);text-transform:uppercase;font-style:normal;color:var(--ink2);letter-spacing:.04em}
+@media (max-width:520px){ .hrow .hend{grid-area:l} }
+@media (min-width:521px) and (max-width:899px) and (min-height:1000px){ .hrow .hend{grid-area:auto} }
+.mo button{width:40px;height:26px}
 
 </style>
 </head>
@@ -2462,11 +2475,14 @@ function xpGive(){
  return `<div class="xpgive"><b>${S.p.xp} XP roll${S.p.xp>1?'s':''} to give.</b> Who rolls?${S.p.lastLev && byId(S.p.lastLev) && xpBlocked(byId(S.p.lastLev)) ? ` <span class="lbl">(${esc(who(byId(S.p.lastLev)))} just levelled)</span>` : ''}
   <div class="row">${can.map(x=>`<button class="btn sm blue hcb" data-hid="${x.id}" data-xpgo${hc(x)}>${esc(who(x))} L${x.lvl}</button>`).join('')}</div></div>`;
 }
+/* marching order = the order of S.heroes; position counts living heroes only */
+const mpos = h => { const alive = S.heroes.filter(x=>x.life>0); const i = alive.indexOf(h); return i<0 ? 0 : i+1; };
+const isFront = h => { const p = mpos(h); return p>0 && p<=2; };
 function hrow(h){
- const s = stats(h), dead = h.life<=0;
- return `<div class="hrow hcx${dead?' dead':''}"${hc(h)}>
-  <button class="hn" data-hgo="${h.id}" aria-label="Open ${esc(who(h))}'s sheet">${pimg(h,'pthumb')}<span class="hnt"><b class="${dead?'struck':''}" data-nm="${h.id}">${esc(who(h))}</b><small>${h.name?esc(h.cls)+' ':''}L${h.lvl} · A ${sgn(s.atk)} · D ${sgn(s.def)}</small></span></button>
-  <div class="cells">${lifeCells(h)}</div><span class="lifen">${h.life}/${h.max}</span></div>`;
+ const s = stats(h), dead = h.life<=0, i = S.heroes.indexOf(h), p = mpos(h), corr = corrNow() && S.enc.g.some(g=>g.hit<g.n && !g.fled);
+ return `<div class="hrow hcx${dead?' dead':''}${corr && p>2 ? ' rear' : ''}"${hc(h)}>
+  <button class="hn" data-hgo="${h.id}" aria-label="Open ${esc(who(h))}'s sheet"><i class="mpos" title="Marching order">${dead?'✝':p}</i>${pimg(h,'pthumb')}<span class="hnt"><b class="${dead?'struck':''}" data-nm="${h.id}">${esc(who(h))}</b><small>${h.name?esc(h.cls)+' ':''}L${h.lvl} · A ${sgn(s.atk)} · D ${sgn(s.def)}</small></span></button>
+  <div class="cells">${lifeCells(h)}</div><span class="hend"><span class="lifen">${h.life}/${h.max}</span><span class="mo"><button data-mo="${i}" data-d="-1" aria-label="Move ${esc(who(h))} up the marching order" ${i===0?'disabled':''}>▲</button><button data-mo="${i}" data-d="1" aria-label="Move ${esc(who(h))} down the marching order" ${i===S.heroes.length-1?'disabled':''}>▼</button></span></span></div>`;
 }
 /* ===================== EXPLORE: enter each roll as you go, from new tile to search ===================== */
 const XENV = () => { const e = envNow(); return e==='c' || e==='f' ? e : 'd'; };
@@ -2682,7 +2698,7 @@ function roundHTML(){
  const defs = alive.map(x=>`<span class="rdef hcx"${hc(x)}><b>${esc(who(x))}</b> ${R.def[x.id]||0}/${defCap(x)}</span>`).join('');
  const split = corrNow() ? 'In a corridor, at most 2 foes attack, and only heroes in positions 1 and 2.' : T<H ? `Fewer attacks than heroes: each attack goes to a different hero, you choose who.` : T===H ? 'One attack on each hero.' : `Each hero defends ${Math.floor(T/H)}; ${T%H ? `${T%H} extra attack${T%H>1?'s go':' goes'} to heroes of your choice (foes that hate a class pick it).` : 'no extras.'}`;
  return `<div class="round">
-  <div class="rhd"><b>Round ${R.n}</b><label class="chk"><input type="checkbox" data-rcorr${corrNow()?' checked':''}> In a corridor${rnd().corr===undefined && xtile() ? ' <span class="lbl">(from the tile)</span>' : ''}</label><span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
+  <div class="rhd"><b>Round ${R.n}</b><label class="chk"><input type="checkbox" data-rcorr${corrNow()?' checked':''}> In a corridor${rnd().corr===undefined && xtile() ? ' <span class="lbl">(from the tile)</span>' : ''}</label>${corrNow()?`<label class="chk"><input type="checkbox" data-rrear${R.rear?' checked':''}> Ambushed from behind</label>`:''}<span class="grow"></span><button class="btn sm" data-rnext>Next round</button></div>
   <div class="rrow"><span class="lbl">Heroes act (${Object.keys(R.acted).filter(k=>alive.some(x=>x.id===k)).length}/${alive.length})</span>${acts}</div>
   ${alive.filter(x=>(x.uses||[]).some(u=>u.name==='Healing')).map(x=>{ const u = x.uses.find(y=>y.name==='Healing'); return `<div class="rrow"><button class="btn sm hcb" data-hid="${x.id}" data-healgo${hc(x)} ${u.left>0&&!R.acted[x.id]?'':'disabled'}>${esc(who(x))}: cast Healing (${u.left} left)…</button></div>`; }).join('')}
   <div class="rrow"><span class="lbl">Foes' attacks: Defense rolls ${done}/${T}</span>${defs}</div>
@@ -2701,7 +2717,7 @@ function fightHTML(){
    ${G.length ? G.map(gHTML).join('') : `<p class="hint">Rolled foes on Tile Content? Add them below, then mark kills and damage as you roll by hand. Next Major Foe: Final Boss check d6 + ${S.p.major}.</p>`}
   </div>
   ${xpGive()}
-  <div class="hgrip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the party strip. Double-tap to reset." title="Drag to resize · double-tap to reset"><span></span></div>
+  <div class="hgrip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the party strip. Double-tap to reset." title="Drag to resize · double-tap to reset"><em>Marching order</em><span></span><em>${corrNow()?'Corridor: 1–2 fight':'▲▼ to reorder'}</em></div>
   <div class="hrows${stripH()?' sized':''}" role="group" aria-label="Heroes' Life"${stripH()?` style="height:${stripH()}px"`:''}>${S.heroes.map(hrow).join('')}</div>
   <div class="facts">
    <button class="btn sm addc" data-cat="v" data-add="v">+ Vermin</button><button class="btn sm addc" data-cat="m" data-add="m">+ Minions</button><button class="btn sm addc" data-cat="w" data-add="w">+ Weird</button><button class="btn sm addc" data-cat="b" data-add="b">+ Boss</button>
@@ -3017,8 +3033,8 @@ function renderPad(){
  const corr = corrNow(), OFFS = ['Lightning','Fireball','Sleep'];
  const meleeN = Object.keys(R.melee||{}).length, defN = Object.keys(R.def||{}).filter(k=>R.def[k]>0);
  const hasSpell = x => (x.slots||[]).some(y=>!y.used && OFFS.includes(y.s));
- const meleeOk = x => !corr || stats(x).ranged || (R.melee||{})[x.id] || meleeN < 2;
- const can = x => atk ? (!R.acted[x.id] && (meleeOk(x) || hasSpell(x))) : (dd < T && (R.def[x.id]||0) < defCap(x) && (!corr || defN.includes(x.id) || defN.length < 2));
+ const meleeOk = x => !corr || stats(x).ranged || isFront(x);
+ const can = x => atk ? (!R.acted[x.id] && (meleeOk(x) || hasSpell(x))) : (dd < T && (R.def[x.id]||0) < defCap(x) && (!corr || (R.rear ? mpos(x)>=3 : isFront(x))));
  let h = byId(padHero); if(!h || h.life<=0 || !can(h)){ h = alive.find(can) || h || alive[0]; padHero = h ? h.id : ''; }
  pad.hidden = false;
  const head = `<div class="row"><h3>${atk?'Attack':'Defend against'} ${fname} <span class="mono">L${L0}</span></h3><button class="ibtn" data-padx aria-label="Close">${ico('x')}</button></div>`;
@@ -3075,7 +3091,7 @@ function renderPad(){
  }
  const blocked = !alive.some(can);
  if(blocked){ pad.innerHTML = head + `<div class="alert">${atk ? (corr ? 'Every hero who can attack has acted: in a corridor only 2 heroes fight in melee (the rest can only shoot or cast).' : 'Every hero has already acted this round.') : (dd>=T ? `All ${T} of the foes' attacks have been defended this round.` : 'In a corridor only the 2 front heroes defend, and they’ve taken all they can.')} Tap <b>Next round</b> when you're ready.${atk ? ' To fix a mistake, tap a hero’s name in the round box to change who has acted.' : ' To fix a mistake, use Undo.'}</div><div class="row" style="margin-top:8px"><button class="btn solid" data-prnext>Next round</button></div>`; return; }
- const cwarn = corr ? `<div class="say cwarn">In a corridor: ${atk ? `only 2 heroes can fight in melee (${meleeN}/2 so far); anyone can use a ranged weapon or cast. ${noMelee?'<b>This hero can only cast or shoot this round.</b>':''}` : `at most 2 foes attack, so only 2 heroes defend (${defN.length}/2 so far).`} ${ref(95,'p.95')}</div>` : '';
+ const cwarn = corr ? `<div class="say cwarn">In a corridor: ${atk ? `only marching positions 1 and 2 (${S.heroes.filter(isFront).map(x=>esc(who_(x))).join(' and ')}) fight in melee; anyone can shoot or cast. ${noMelee?'<b>This hero is at the back: shoot or cast only.</b>':''}` : `at most 2 foes attack, ${R.rear ? 'they ambushed you from behind, so positions 3 and 4 defend.' : `and only positions 1 and 2 (${S.heroes.filter(isFront).map(x=>esc(who_(x))).join(' and ')}) defend. If Wandering Monsters sneak up from behind, tick “Ambushed from behind” in the round box.`}`} ${ref(95,'p.95')}</div>` : '';
  pad.innerHTML = head + who + cwarn + acts + `<div class="pgrid">${bdX}<div class="proll">${rollX}${typedX}</div></div>`;
 }
 function who_(x){ return who(x); }
@@ -3144,6 +3160,7 @@ function handle(b, d, h){
  if(d.gn){ g.counted = true; g.n = clamp(g.n + +d.gn, 1, 99); g.hit = Math.min(g.hit, g.n); return `${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`; }
  if(d.mor){ g.morale = d.mor; g.fled = d.mor==='fled'; return g.fled ? `${g.name||'They'} fled` : `${g.name||'They'} stay and fight`; }
  if('healgo' in d && h){ openHeal(h.id); return undefined; }
+ if(d.mo!==undefined){ const i = +d.mo, j = i + +d.d; if(j<0 || j>=S.heroes.length) return undefined; const a = S.heroes; [a[i], a[j]] = [a[j], a[i]]; return `Marching order: ${S.heroes.filter(x=>x.life>0).map((x,k)=>`${k+1} ${who(x)}`).join(', ')}`; }
  if('xtoexplore' in d){ sub = 'explore'; K.store.set('psub', sub); return null; }
  if('rnext' in d){ const R = rnd(); R.n++; R.acted = {}; R.def = {}; R.melee = {}; return `Round ${R.n}`; }
  if(d.ract){ const R = rnd(); R.acted[d.ract] = !R.acted[d.ract]; if(!R.acted[d.ract]) delete R.acted[d.ract]; return `${who(byId(d.ract))}: ${R.acted[d.ract]?'acted':'not acted yet'}`; }
@@ -3291,6 +3308,7 @@ party.addEventListener('change', e=>{
  if(d.xgold!==undefined && t.value){ const tt = xtile(), v = +((tt && tt.r[d.xgold+'g']) || 0); if(!v) return;
    if(t.value==='__split'){ const alive = S.heroes.filter(x=>x.life>0), each = Math.floor(v/alive.length), rem = v - each*alive.length; alive.forEach((x,k)=>{ x.gold = goldOf(x) + each + (k===0?rem:0); x.goldSet = true; }); tt.r[d.xgold+'gd'] = 'the party, split evenly'; render(); commit(`${v}gp split: ${each}gp each`); }
    else { const hh = byId(t.value); hh.gold = goldOf(hh) + v; hh.goldSet = true; tt.r[d.xgold+'gd'] = who(hh); render(); commit(`+${v}gp → ${who(hh)}`); } return; }
+ if('rrear' in d){ rnd().rear = t.checked; render(); commit(t.checked ? 'Ambush: positions 3 and 4 defend' : 'Front: positions 1 and 2 defend'); return; }
  if('rcorr' in d){ rnd().corr = t.checked; render(); commit(t.checked ? 'Fighting in a corridor' : 'Fighting in a room'); return; }
  if('clsel' in d && h){ const label = handle(t, {cls:t.value, hid:d.hid}, h); if(label){ render(); commit(label); } return; }
  if('gnset' in d){ const g = S.enc.g[+d.g], v = parseInt(t.value,10); if(!g) return; if(v>0){ g.n = clamp(v,1,99); g.hit = Math.min(g.hit, g.n); g.counted = true; } render(); if(v>0) commit(`${g.name||TNAME[g.t]}: ${g.n} ${isMajor(g)?'Life':'in all'}`); return; }
